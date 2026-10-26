@@ -64,8 +64,6 @@ DeconvolutionResult AspAlgorithm::ExecuteMajorIteration(
       scale_infos_.back().scale, width, settings_.convolution_padding);
   const size_t scratch_height = utils::GetConvolutionSize(
       scale_infos_.back().scale, height, settings_.convolution_padding);
-  Image scratch_a(scratch_width, scratch_height);
-  Image scratch_b(scratch_width, scratch_height);
   Image integrated(width, height);
   data_image.GetIntegratedPsf(integrated, psf_images);
   Ellipse psf_parameters = schaapcommon::fitters::Fit2DGaussianCentred(
@@ -73,16 +71,16 @@ DeconvolutionResult AspAlgorithm::ExecuteMajorIteration(
       false);
 
   std::vector<std::vector<Image>> convolved_psfs(data_image.PsfCount());
-  ConvolvePsfs(convolved_psfs[0], integrated, scratch_a, true, scale_infos_,
+  ConvolvePsfs(convolved_psfs[0], integrated, true, scale_infos_,
                beam_size_in_pixels_, settings_.scale_bias, MinorLoopGain(),
                settings_.shape, LogReceiver());
 
   // If there's only one, the integrated equals the first, so we can skip this
   if (data_image.PsfCount() > 1) {
     for (size_t i = 0; i != data_image.PsfCount(); ++i) {
-      ConvolvePsfs(convolved_psfs[i], psf_images[i], scratch_a, false,
-                   scale_infos_, beam_size_in_pixels_, settings_.scale_bias,
-                   MinorLoopGain(), settings_.shape, LogReceiver());
+      ConvolvePsfs(convolved_psfs[i], psf_images[i], false, scale_infos_,
+                   beam_size_in_pixels_, settings_.scale_bias, MinorLoopGain(),
+                   settings_.shape, LogReceiver());
     }
   }
 
@@ -90,6 +88,8 @@ DeconvolutionResult AspAlgorithm::ExecuteMajorIteration(
                                                  settings_.shape);
 
   ThreadedDeconvolutionTools tools;
+  Image scratch_a(scratch_width, scratch_height);
+  Image scratch_b(scratch_width, scratch_height);
   FindScaleConvolvedMaxima(data_image, integrated, scratch_a, tools);
   DeconvolutionResult result;
   aocommon::OptionalNumber<size_t> optional_scale_with_peak =

@@ -65,7 +65,6 @@ ThreadedDeconvolutionTools::FindSingleScalePeak(
     multiscale::MultiScaleTransforms* ms_transforms, Image& image, float scale,
     bool allow_negative_components, const bool* mask, float border_ratio,
     const Image& rms_factor_image, bool calculate_rms) {
-  Image scratch(ms_transforms->Width(), ms_transforms->Height());
   const size_t width = ms_transforms->Width();
   const size_t height = ms_transforms->Height();
   const size_t border_scale = std::ceil(scale * 0.5);
@@ -92,6 +91,7 @@ ThreadedDeconvolutionTools::FindSingleScalePeak(
 
     result.normalized_value = result.unnormalized_value;
   } else {
+    Image scratch(width, height);
     for (size_t i = 0; i != rms_factor_image.Size(); ++i) {
       scratch[i] = image[i] * rms_factor_image[i];
     }

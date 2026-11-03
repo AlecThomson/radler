@@ -2,7 +2,9 @@
 
 #include "component_list.h"
 
+#include <algorithm>
 #include <utility>
+#include <vector>
 
 #include <aocommon/imagecoordinates.h>
 #include <aocommon/uvector.h>
@@ -171,44 +173,56 @@ void ComponentList::LoadFromImageSet(ImageSet& image_set, size_t scale_index) {
 }
 
 void ComponentList::MergeDuplicates(size_t scale_index) {
+  // Components at the same pixel are merged by adding their values in list
+  // order. The merged components are ordered by their first frequency with a
+  // non zero value, then by pixel. Components with only zero values are
+  // removed.
   ScaleList& list = list_per_scale_[scale_index];
-  aocommon::UVector<float> new_values;
-  aocommon::UVector<Position> new_positions;
+  const size_t n_components = list.positions.size();
 
-  std::vector<aocommon::Image> images(n_frequencies_);
-  for (aocommon::Image& image : images)
-    image = aocommon::Image(width_, height_, 0.0);
-  size_t value_index = 0;
-  for (size_t index = 0; index != list.positions.size(); ++index) {
-    size_t position =
-        list.positions[index].x + list.positions[index].y * width_;
-    for (size_t frequency = 0; frequency != n_frequencies_; ++frequency) {
-      images[frequency][position] += list.values[value_index];
-      value_index++;
+  // Pairs of pixel and list index, sorted by pixel and then by list index.
+  std::vector<std::pair<size_t, size_t>> order(n_components);
+  for (size_t index = 0; index != n_components; ++index) {
+    const Position& position = list.positions[index];
+    order[index] = {position.x + position.y * width_, index};
+  }
+  std::sort(order.begin(), order.end());
+
+  std::vector<size_t> pixels;
+  // n_frequencies_ sums per pixel.
+  aocommon::UVector<float> sums;
+  // The first frequency with a non zero sum per pixel, n_frequencies_ if none.
+  std::vector<size_t> first_non_zero;
+  for (size_t i = 0; i != n_components;) {
+    const size_t pixel = order[i].first;
+    pixels.push_back(pixel);
+    sums.resize(sums.size() + n_frequencies_, 0.0f);
+    float* sum = &sums[sums.size() - n_frequencies_];
+    for (; i != n_components && order[i].first == pixel; ++i) {
+      const float* values = &list.values[order[i].second * n_frequencies_];
+      for (size_t frequency = 0; frequency != n_frequencies_; ++frequency) {
+        sum[frequency] += values[frequency];
+      }
     }
+    size_t frequency = 0;
+    while (frequency != n_frequencies_ && sum[frequency] == 0.0f) ++frequency;
+    first_non_zero.push_back(frequency);
   }
 
-  list.values.clear();
-  list.positions.clear();
-
-  for (size_t image_index = 0; image_index != images.size(); ++image_index) {
-    aocommon::Image& image = images[image_index];
-    size_t pos_index = 0;
-    for (size_t y = 0; y != height_; ++y) {
-      for (size_t x = 0; x != width_; ++x) {
-        if (image[pos_index] != 0.0) {
-          for (size_t i = 0; i != images.size(); ++i) {
-            new_values.push_back(images[i][pos_index]);
-            images[i][pos_index] = 0.0;
-          }
-          new_positions.emplace_back(x, y);
-        }
-        ++pos_index;
+  aocommon::UVector<float> new_values;
+  aocommon::UVector<Position> new_positions;
+  for (size_t frequency = 0; frequency != n_frequencies_; ++frequency) {
+    for (size_t index = 0; index != pixels.size(); ++index) {
+      if (first_non_zero[index] == frequency) {
+        const float* sum = &sums[index * n_frequencies_];
+        new_values.insert(new_values.end(), sum, sum + n_frequencies_);
+        new_positions.emplace_back(pixels[index] % width_,
+                                   pixels[index] / width_);
       }
     }
   }
-  std::swap(list_per_scale_[scale_index].values, new_values);
-  std::swap(list_per_scale_[scale_index].positions, new_positions);
+  std::swap(list.values, new_values);
+  std::swap(list.positions, new_positions);
 }
 
 }  // namespace radler

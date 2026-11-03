@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
+#include <array>
+#include <cmath>
+#include <limits>
+
 #include <boost/test/unit_test.hpp>
 
 #include "component_list.h"
@@ -102,6 +106,75 @@ BOOST_FIXTURE_TEST_CASE(multiply_scale_component, ComponentListFixture) {
   BOOST_CHECK_CLOSE_FRACTION(values[0], 11.0, 1e-5);
   BOOST_CHECK_CLOSE_FRACTION(values[1], 24.0, 1e-5);
   BOOST_CHECK_CLOSE_FRACTION(values[2], 39.0, 1e-5);
+}
+
+BOOST_AUTO_TEST_CASE(merge_duplicates) {
+  ComponentList list(4, 4, 1, 2);
+  aocommon::UVector<float> values = {0.0, 1.0};
+  list.Add(1, 0, 0, values.data());
+  values = {2.0, 2.0};
+  list.Add(3, 2, 0, values.data());
+  values = {1.0, 3.0};
+  list.Add(0, 1, 0, values.data());
+  values = {-1.0, -3.0};
+  list.Add(0, 1, 0, values.data());
+  values = {4.0, 0.0};
+  list.Add(2, 0, 0, values.data());
+  values = {1.0, 1.0};
+  list.Add(3, 2, 0, values.data());
+
+  list.MergeDuplicates();
+
+  // The component at (0, 1) adds up to zero and is removed. The others are
+  // ordered by their first non-zero frequency, then by pixel.
+  BOOST_REQUIRE_EQUAL(list.ComponentCount(0), 3u);
+  const std::array<std::array<size_t, 2>, 3> expected_positions = {
+      {{2, 0}, {3, 2}, {1, 0}}};
+  const std::array<std::array<float, 2>, 3> expected_values = {
+      {{4.0, 0.0}, {3.0, 3.0}, {0.0, 1.0}}};
+  for (size_t i = 0; i != 3; ++i) {
+    size_t x;
+    size_t y;
+    list.GetComponent(0, i, x, y, values.data());
+    BOOST_CHECK_EQUAL(x, expected_positions[i][0]);
+    BOOST_CHECK_EQUAL(y, expected_positions[i][1]);
+    BOOST_CHECK_EQUAL(values[0], expected_values[i][0]);
+    BOOST_CHECK_EQUAL(values[1], expected_values[i][1]);
+  }
+}
+
+BOOST_AUTO_TEST_CASE(merge_duplicates_edge_values) {
+  ComponentList list(4, 4, 1, 2);
+  // Only adding these in list order gives 1, the other orders give 0 or -1e20.
+  aocommon::UVector<float> values = {1e20f, -0.0f};
+  list.Add(1, 1, 0, values.data());
+  values = {-1e20f, -0.0f};
+  list.Add(1, 1, 0, values.data());
+  values = {1.0f, -0.0f};
+  list.Add(1, 1, 0, values.data());
+  values = {-0.0f, -0.0f};
+  list.Add(2, 2, 0, values.data());
+  values = {0.0f, std::numeric_limits<float>::quiet_NaN()};
+  list.Add(3, 3, 0, values.data());
+
+  list.MergeDuplicates();
+
+  // Negative zeros add up to positive zeros, so the component at (2, 2) is
+  // removed. A NaN counts as non zero.
+  BOOST_REQUIRE_EQUAL(list.ComponentCount(0), 2u);
+  size_t x;
+  size_t y;
+  list.GetComponent(0, 0, x, y, values.data());
+  BOOST_CHECK_EQUAL(x, 1u);
+  BOOST_CHECK_EQUAL(y, 1u);
+  BOOST_CHECK_EQUAL(values[0], 1.0f);
+  BOOST_CHECK_EQUAL(values[1], 0.0f);
+  BOOST_CHECK(!std::signbit(values[1]));
+  list.GetComponent(0, 1, x, y, values.data());
+  BOOST_CHECK_EQUAL(x, 3u);
+  BOOST_CHECK_EQUAL(y, 3u);
+  BOOST_CHECK_EQUAL(values[0], 0.0f);
+  BOOST_CHECK(std::isnan(values[1]));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

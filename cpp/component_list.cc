@@ -189,8 +189,10 @@ void ComponentList::MergeDuplicates(size_t scale_index) {
   std::sort(order.begin(), order.end());
 
   std::vector<size_t> pixels;
-  // n_frequencies_ sums per pixel.
+  // n_frequencies_ sums per pixel. Reserved, because UVector::resize(n, value)
+  // allocates exactly n, which would make merging quadratic.
   aocommon::UVector<float> sums;
+  sums.reserve(n_components * n_frequencies_);
   // The first frequency with a non zero sum per pixel, n_frequencies_ if none.
   std::vector<size_t> first_non_zero;
   for (size_t i = 0; i != n_components;) {

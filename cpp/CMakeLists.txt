@@ -56,6 +56,13 @@ set_source_files_properties(
   algorithms/multiscale/multiscale_transforms.cc
   PROPERTIES COMPILE_FLAGS -ffast-math)
 
+# These flags let the compiler vectorise the loops of the local RMS image (e.g.
+# std::sqrt and a division that skips zeros) without changing the results:
+# nothing reads errno or the floating-point exception flags.
+set_source_files_properties(
+  math/rms_image.cc PROPERTIES COMPILE_FLAGS
+                               "-fno-math-errno -fno-trapping-math")
+
 # Using pybind11 requires using -fvisibility=hidden. See
 # https://pybind11.readthedocs.io/en/stable/faq.html
 set_source_files_properties(algorithms/python_deconvolution.cc

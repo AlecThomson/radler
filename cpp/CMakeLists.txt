@@ -47,18 +47,18 @@ set(RADLER_FILES
 # Note that visibilities can be NaN hence this can not be turned on for all
 # files.
 set_source_files_properties(
-  image_set.cpp
-  algorithms/generic_clean.cpp
-  algorithms/multiscale_algorithm.cpp
-  algorithms/threaded_deconvolution_tools.cpp
-  algorithms/simple_clean.cpp
-  algorithms/subminor_loop.cpp
-  algorithms/multiscale/multiscale_transforms.cpp
+  image_set.cc
+  algorithms/generic_clean.cc
+  algorithms/multiscale_algorithm.cc
+  algorithms/threaded_deconvolution_tools.cc
+  algorithms/simple_clean.cc
+  algorithms/subminor_loop.cc
+  algorithms/multiscale/multiscale_transforms.cc
   PROPERTIES COMPILE_FLAGS -ffast-math)
 
 # Using pybind11 requires using -fvisibility=hidden. See
 # https://pybind11.readthedocs.io/en/stable/faq.html
-set_source_files_properties(algorithms/python_deconvolution.cpp
+set_source_files_properties(algorithms/python_deconvolution.cc
                             PROPERTIES COMPILE_FLAGS -fvisibility=hidden)
 
 # 'radler-object' is a common target for both the plain C++ library ('radler')

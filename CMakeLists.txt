@@ -82,7 +82,7 @@ else()
   FetchContent_Declare(
     schaapcommon
     GIT_REPOSITORY https://git.astron.nl/RD/schaapcommon.git
-    GIT_TAG af6b2d5e9fb580e7e7e0593886a08fb55f4d4523)
+    GIT_TAG 8268b90b155f320ba00d61f706b9462212c9228e)
   FetchContent_MakeAvailable(schaapcommon)
   set(SCHAAPCOMMON_SOURCE_DIR "${schaapcommon_SOURCE_DIR}")
 endif()

@@ -5,8 +5,24 @@
 #include <schaapcommon/threading/staticfor.h>
 
 namespace radler::algorithms::rm {
+namespace {
+/**
+ * Computes destination += (real + i imaginary) * factor.
+ * All images should have the same size.
+ */
+inline void ComplexAddWithFactor(CImage& destination,
+                                 const aocommon::Image& real,
+                                 const aocommon::Image& imaginary,
+                                 std::complex<float> factor) {
+  assert(destination.Size() == real.Size());
+  assert(destination.Size() == imaginary.Size());
+  for (size_t i = 0; i != destination.Size(); ++i) {
+    destination[i] += std::complex<float>(real[i], imaginary[i]) * factor;
+  }
+}
+}  // namespace
 
-void PartiallyTransformImageToRm(
+void PartiallyTransformImageToRmByPixel(
     std::vector<CImage>& rm_cube,
     const schaapcommon::fitters::RmFitter& rm_fitter, const ImageSet& images,
     size_t start_phi_index, size_t end_phi_index, bool with_progress) {
@@ -36,10 +52,47 @@ void PartiallyTransformImageToRm(
           rm_cube[phi_index][position] = rm_values[phi_index - start_phi_index];
         }
       }
-      if (progress) progress->SetProgress(y - y_start, y_end - y_start);
+      if (progress) {
+        progress->SetProgress(y - y_start, y_end - y_start);
+      }
     }
     if (progress) progress->Finish();
   });
+}
+
+void PartiallyTransformImageToRmBySlice(
+    std::vector<CImage>& rm_cube,
+    const schaapcommon::fitters::RmFitter& rm_fitter, const ImageSet& images,
+    size_t start_phi_index, size_t end_phi_index, bool with_progress) {
+  const size_t n_channels = images.NDeconvolutionChannels();
+  assert(images.Size() >= 2);
+  assert(images.Size() == 2 * n_channels);
+  assert(start_phi_index <= end_phi_index);
+  assert(end_phi_index <= rm_fitter.GetNPhi());
+
+  schaapcommon::StaticFor<size_t> loop;
+  loop.Run(start_phi_index, end_phi_index,
+           [&](size_t rm_start, size_t rm_end, size_t thread_index) {
+             std::optional<aocommon::ProgressBar> progress;
+             if (thread_index == 0 && with_progress) progress.emplace();
+
+             for (size_t rm = rm_start; rm != rm_end; ++rm) {
+               const std::span<const std::complex<float>> factors =
+                   rm_fitter.GetFrequencyToPhiFactors(rm);
+               CImage& slice = rm_cube[rm];
+               slice = 0.0f;
+               for (size_t channel = 0; channel != n_channels; ++channel) {
+                 const aocommon::Image& q = images[channel * 2];
+                 const aocommon::Image& u = images[channel * 2 + 1];
+                 ComplexAddWithFactor(slice, q, u, factors[channel]);
+               }
+               slice *= rm_fitter.GetNormalizationFactor(rm);
+
+               if (progress)
+                 progress->SetProgress(rm - rm_start, rm_end - rm_start);
+             }
+             if (progress) progress->Finish();
+           });
 }
 
 std::vector<CImage> TransformImageToRm(
@@ -67,8 +120,9 @@ std::vector<CImage> PartiallyTransformPsfToRm(
   assert(end_rm_index <= n_phi);
 
   std::vector<CImage> rm_cube;
-  for (size_t i = start_rm_index; i != end_rm_index; ++i)
+  for (size_t i = start_rm_index; i != end_rm_index; ++i) {
     rm_cube.emplace_back(width, height, 0.0f);
+  }
 
   schaapcommon::StaticFor<size_t> loop;
   loop.Run(0, height, [&](size_t y_start, size_t y_end, size_t thread_index) {
@@ -87,8 +141,9 @@ std::vector<CImage> PartiallyTransformPsfToRm(
           rm_cube[i][position] = rm_values[i];
         }
       }
-      if (thread_index == 0)
+      if (thread_index == 0) {
         progress->SetProgress(y - y_start + 1, y_end - y_start);
+      }
     }
   });
   return rm_cube;

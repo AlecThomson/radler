@@ -46,14 +46,39 @@ std::vector<CImage> TransformImageToRm(
     const schaapcommon::fitters::RmFitter& rm_fitter, const ImageSet& images);
 
 /**
+ * By-pixel implementation of the RM transformation. This implements a simple
+ * algorithm for PartiallyTransformImageToRm(). Because it is slower than
+ * PartiallyTransformImageToRmBySlice(), it is not used anymore, but
+ * kept for demonstration and testing.
+ */
+void PartiallyTransformImageToRmByPixel(
+    std::vector<CImage>& rm_cube,
+    const schaapcommon::fitters::RmFitter& rm_fitter, const ImageSet& images,
+    size_t start_phi_index, size_t end_phi_index, bool with_progress = false);
+
+/**
+ * By slice implementation of the partial RM transformation. See
+ * @ref PartiallyTransformImageToRm(). It is ~8x faster than by pixel.
+ */
+void PartiallyTransformImageToRmBySlice(
+    std::vector<CImage>& rm_cube,
+    const schaapcommon::fitters::RmFitter& rm_fitter, const ImageSet& images,
+    size_t start_phi_index, size_t end_phi_index, bool with_progress = false);
+
+/**
  * Converts a specific phi range from frequency cube to RM cube. This is
  * useful for partially updating an RM cube.
  * @param with_progress If set to true, a progress bar is displayed.
  */
-void PartiallyTransformImageToRm(
+inline void PartiallyTransformImageToRm(
     std::vector<CImage>& rm_cube,
     const schaapcommon::fitters::RmFitter& rm_fitter, const ImageSet& images,
-    size_t start_phi_index, size_t end_phi_index, bool with_progress = false);
+    size_t start_phi_index, size_t end_phi_index, bool with_progress = false) {
+  // On realistic data sets, the 'by slice' algorithm was about 8x faster.
+  PartiallyTransformImageToRmBySlice(rm_cube, rm_fitter, images,
+                                     start_phi_index, end_phi_index,
+                                     with_progress);
+}
 
 /**
  * Calculates a partial RM PSF cube from the frequency PSF cube. The returned

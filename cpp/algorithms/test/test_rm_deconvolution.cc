@@ -103,4 +103,148 @@ BOOST_AUTO_TEST_CASE(shrink_rm_cube) {
   }
 }
 
+/**
+ * This is a slow test, so it is disabled by default.
+ */
+BOOST_AUTO_TEST_CASE(rm_transformation_speed, *boost::unit_test::disabled()) {
+  constexpr size_t kNChannels = 256;
+  constexpr size_t kWidth = 256;
+  constexpr size_t kHeight = 256;
+  radler::WorkTable table({}, kNChannels, kNChannels, 0);
+  std::vector<double> frequencies;
+  std::vector<float> weights;
+  std::vector<double> ch_widths;
+  for (size_t channel = 0; channel != kNChannels; ++channel) {
+    const double start_freq = 130e6 + 0.2e6 * channel;
+    const double end_freq = 130e6 + 0.2e6 * (channel + 1);
+
+    frequencies.push_back((start_freq + end_freq) * 0.5);
+    ch_widths.push_back(end_freq - start_freq);
+    weights.push_back(1.0);
+
+    std::unique_ptr<radler::WorkTableEntry> q =
+        std::make_unique<radler::WorkTableEntry>();
+    q->band_start_frequency = start_freq;
+    q->band_end_frequency = end_freq;
+    q->original_channel_index = channel;
+    table.AddEntry(std::move(q));
+    std::unique_ptr<radler::WorkTableEntry> u =
+        std::make_unique<radler::WorkTableEntry>();
+    u->band_start_frequency = start_freq;
+    u->band_end_frequency = end_freq;
+    u->original_channel_index = channel;
+    table.AddEntry(std::move(u));
+  }
+  schaapcommon::fitters::RmFitter rm_fitter(frequencies, weights, ch_widths);
+  radler::ImageSet image_set(table, true, {}, kWidth, kHeight);
+  for (size_t image_index = 0; image_index != image_set.Size(); ++image_index) {
+    image_set[image_index] = image_index % 7;
+  }
+  std::vector<CImage> destination1;
+  for (size_t i = 0; i != rm_fitter.GetNPhi(); ++i) {
+    destination1.emplace_back(kWidth, kHeight, 0.0);
+  }
+  std::vector<CImage> destination2 = destination1;
+
+  aocommon::Logger::Info << "NPhi = " << rm_fitter.GetNPhi() << '\n';
+  const size_t end_rm = rm_fitter.GetNPhi() / 24;
+
+  aocommon::Logger::SetLogTime(true);
+  aocommon::Logger::Info << "PartiallyTransformImageToRm():\n";
+  radler::algorithms::rm::PartiallyTransformImageToRmByPixel(
+      destination1, rm_fitter, image_set, 0, end_rm, true);
+  aocommon::Logger::Info << "PartiallyTransformImageToRmBySlice():\n";
+  radler::algorithms::rm::PartiallyTransformImageToRmBySlice(
+      destination2, rm_fitter, image_set, 0, end_rm, true);
+  aocommon::Logger::Info << "Finished.\n";
+
+  for (size_t rm_index = 0; rm_index != end_rm; ++rm_index) {
+    for (size_t pixel_index = 0; pixel_index != destination1[rm_index].Size();
+         ++pixel_index) {
+      const std::complex<float> a = destination1[rm_index][pixel_index];
+      const std::complex<float> b = destination2[rm_index][pixel_index];
+      BOOST_CHECK_LT(std::abs(a - b), 1e-6);
+    }
+  }
+}
+
+BOOST_AUTO_TEST_CASE(rm_transformation_by_slice) {
+  constexpr size_t kNChannels = 8;
+  constexpr size_t kWidth = 12;
+  constexpr size_t kHeight = 10;
+
+  radler::WorkTable table({}, kNChannels, kNChannels, 0);
+  std::vector<double> frequencies;
+  std::vector<float> weights;
+  std::vector<double> ch_widths;
+
+  for (size_t channel = 0; channel != kNChannels; ++channel) {
+    const double start_freq = 130e6 + 0.2e6 * channel;
+    const double end_freq = 130e6 + 0.2e6 * (channel + 1);
+
+    frequencies.push_back((start_freq + end_freq) * 0.5);
+    ch_widths.push_back(end_freq - start_freq);
+    weights.push_back(1.0);
+
+    std::unique_ptr<radler::WorkTableEntry> q =
+        std::make_unique<radler::WorkTableEntry>();
+    q->band_start_frequency = start_freq;
+    q->band_end_frequency = end_freq;
+    q->original_channel_index = channel;
+    table.AddEntry(std::move(q));
+
+    std::unique_ptr<radler::WorkTableEntry> u =
+        std::make_unique<radler::WorkTableEntry>();
+    u->band_start_frequency = start_freq;
+    u->band_end_frequency = end_freq;
+    u->original_channel_index = channel;
+    table.AddEntry(std::move(u));
+  }
+
+  schaapcommon::fitters::RmFitter rm_fitter(frequencies, weights, ch_widths);
+  radler::ImageSet image_set(table, true, {}, kWidth, kHeight);
+
+  // Fill the Q and U images with different, non-constant values.
+  for (size_t image_index = 0; image_index != image_set.Size(); ++image_index) {
+    for (size_t pixel = 0; pixel != image_set[image_index].Size(); ++pixel) {
+      image_set[image_index][pixel] =
+          static_cast<float>((image_index + 1) * (pixel % 13 + 1)) * 0.1f;
+    }
+  }
+
+  const size_t n_phi = rm_fitter.GetNPhi();
+  BOOST_REQUIRE_GT(n_phi, 2);
+
+  const size_t start_phi = 1;
+  const size_t end_phi = n_phi - 1;
+
+  // Initialize both destination cubes with non-zero values.
+  constexpr std::complex<float> kInitialValue{3.0f, -2.0f};
+  std::vector<CImage> destination1;
+  for (size_t i = 0; i != n_phi; ++i) {
+    destination1.emplace_back(kWidth, kHeight, kInitialValue);
+  }
+  std::vector<CImage> destination2 = destination1;
+
+  radler::algorithms::rm::PartiallyTransformImageToRmByPixel(
+      destination1, rm_fitter, image_set, start_phi, end_phi, false);
+  radler::algorithms::rm::PartiallyTransformImageToRmBySlice(
+      destination2, rm_fitter, image_set, start_phi, end_phi, false);
+
+  for (size_t rm_index = 0; rm_index != n_phi; ++rm_index) {
+    for (size_t pixel_index = 0; pixel_index != destination1[rm_index].Size();
+         ++pixel_index) {
+      const std::complex<float> a = destination1[rm_index][pixel_index];
+      const std::complex<float> b = destination2[rm_index][pixel_index];
+
+      if (rm_index >= start_phi && rm_index < end_phi) {
+        BOOST_CHECK_LT(std::abs(a - b), 1e-6);
+      } else {
+        BOOST_CHECK_EQUAL(a, kInitialValue);
+        BOOST_CHECK_EQUAL(b, kInitialValue);
+      }
+    }
+  }
+}
+
 BOOST_AUTO_TEST_SUITE_END()

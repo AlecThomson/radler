@@ -58,13 +58,13 @@ struct ImageSetFixtureBase {
 
   void checkLinearValue(size_t index, float value, const ImageSet& dset) {
     Image dest(2, 2, 1.0);
-    dset.GetLinearIntegrated(dest);
+    dset.GetIntegrated(dest);
     BOOST_CHECK_CLOSE_FRACTION(dest[index], value, 1e-6);
   }
 
   void checkSquaredValue(size_t index, float value, const ImageSet& dset) {
-    Image dest(2, 2, 1.0), scratch(2, 2);
-    dset.GetSquareIntegrated(dest, scratch);
+    Image dest(2, 2, 1.0);
+    dset.GetSquareIntegrated(dest);
     BOOST_CHECK_CLOSE_FRACTION(dest[index], value, 1e-6);
   }
 
@@ -149,7 +149,7 @@ BOOST_FIXTURE_TEST_CASE(i_2channel_Normalization, ImageSetFixtureBase) {
   dset.Data(0)[0] = 12.0;
   dset.Data(1)[0] = 13.0;
   checkLinearValue(0, 12.5, dset);
-  checkSquaredValue(0, 12.5, dset);
+  checkSquaredValue(0, std::sqrt(0.5 * (12.0 * 12.0 + 13.0 * 13.0)), dset);
 }
 
 BOOST_FIXTURE_TEST_CASE(i_2channel_NaNs, ImageSetFixtureBase) {
@@ -274,8 +274,7 @@ BOOST_FIXTURE_TEST_CASE(xx_xy_yx_yy_2channel_Normalization,
     sqVal2 += dset[i + 4][2] * dset[i + 4][2];
   }
   checkLinearValue(2, 27.0 * 0.25, dset);
-  checkSquaredValue(
-      2, (std::sqrt(sqVal1 * 0.5) + std::sqrt(sqVal2 * 0.5)) * 0.5, dset);
+  checkSquaredValue(2, std::sqrt(sqVal1 + sqVal2) * 0.5, dset);
 }
 
 BOOST_FIXTURE_TEST_CASE(qu_squared_2channel_Normalization,
@@ -325,11 +324,10 @@ BOOST_FIXTURE_TEST_CASE(linked_xx_yy_2channel_Normalization,
   dset.Data(5)[2] = 0.3;
   dset.Data(6)[2] = -0.4;
   dset.Data(7)[2] = 9.5;
-  double sqVal1 = dset[0][2] * dset[0][2] + dset[3][2] * dset[3][2],
-         sqVal2 = dset[4][2] * dset[4][2] + dset[7][2] * dset[7][2];
+  const double sqVal1 = dset[0][2] * dset[0][2] + dset[3][2] * dset[3][2];
+  const double sqVal2 = dset[4][2] * dset[4][2] + dset[7][2] * dset[7][2];
   checkLinearValue(2, 32.0 * 0.25, dset);
-  checkSquaredValue(
-      2, (std::sqrt(sqVal1 * 0.5) + std::sqrt(sqVal2 * 0.5)) * 0.5, dset);
+  checkSquaredValue(2, std::sqrt(sqVal1 + sqVal2) * 0.5, dset);
 }
 
 BOOST_FIXTURE_TEST_CASE(linked_xx_2channel_Normalization, ImageSetFixtureBase) {
@@ -354,7 +352,7 @@ BOOST_FIXTURE_TEST_CASE(linked_xx_2channel_Normalization, ImageSetFixtureBase) {
   dset.Data(7)[2] = 9.5;
   double sqVal1 = dset[0][2] * dset[0][2], sqVal2 = dset[4][2] * dset[4][2];
   checkLinearValue(2, 32.0 * 0.25, dset);
-  checkSquaredValue(2, (std::sqrt(sqVal1) + std::sqrt(sqVal2)) * 0.5, dset);
+  checkSquaredValue(2, std::sqrt((sqVal1 + sqVal2) * 0.5), dset);
 }
 
 BOOST_FIXTURE_TEST_CASE(deconvchannels_normalization, ImageSetFixtureBase) {
@@ -368,7 +366,8 @@ BOOST_FIXTURE_TEST_CASE(deconvchannels_normalization, ImageSetFixtureBase) {
   dset.Data(0)[0] = 10.0;
   dset.Data(1)[0] = 13.0;
   checkLinearValue(0, 12.0, dset);
-  checkSquaredValue(0, 12.0, dset);
+  checkSquaredValue(0, std::sqrt((10.0 * 10.0 * 1 + 13.0 * 13.0 * 2) / 3.0),
+                    dset);
 }
 
 BOOST_FIXTURE_TEST_CASE(deconvchannels_zeroweight, ImageSetFixtureBase) {
@@ -382,7 +381,8 @@ BOOST_FIXTURE_TEST_CASE(deconvchannels_zeroweight, ImageSetFixtureBase) {
   dset.Data(0)[0] = 10.0;
   dset.Data(1)[0] = 5.0;
   checkLinearValue(0, 6.0, dset);
-  checkSquaredValue(0, 6.0, dset);
+  checkSquaredValue(0, std::sqrt((10.0 * 10.0 * 1.0 + 5.0 * 5.0 * 4.0) / 5.0),
+                    dset);
 }
 
 BOOST_FIXTURE_TEST_CASE(deconvchannels_divisor, ImageSetFixtureBase) {
@@ -467,7 +467,7 @@ BOOST_FIXTURE_TEST_CASE(load_and_average, ImageSetFixtureBase) {
   // The total linear integrated sum should be a complete
   // weighting of all input channels
   Image linearIntegrated(width, height);
-  imageSet.GetLinearIntegrated(linearIntegrated);
+  imageSet.GetIntegrated(linearIntegrated);
   BOOST_CHECK_CLOSE_FRACTION(
       linearIntegrated[0],
       double(1 * 4 + 4 * 4 + 16 * 0 + 2 * 4 + 8 * 4 + 32 * 0 + 64 * 0 +

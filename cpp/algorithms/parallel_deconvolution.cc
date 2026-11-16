@@ -592,7 +592,7 @@ ParallelDeconvolutionResult ParallelDeconvolution::ExecuteParallelRun(
   const size_t height = data_image.Height();
 
   Image image(width, height);
-  data_image.GetLinearIntegrated(image);
+  data_image.GetIntegrated(image);
 
   // The index with the nearest psf_images for all subimages.
   std::vector<size_t> psf_image_indices;

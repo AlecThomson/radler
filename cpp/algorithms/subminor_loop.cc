@@ -46,7 +46,7 @@ void SubtractTruncatedPsf(float* image, const float* psf, size_t width,
 
 template <bool AllowNegatives>
 size_t SubMinorModel::GetMaxComponent(Image& scratch, float& max_value) const {
-  _residual->GetLinearIntegrated(scratch);
+  _residual->GetIntegrated(scratch);
   if (!_rmsFactorImage.Empty()) {
     for (size_t i = 0; i != size(); ++i) scratch[i] *= _rmsFactorImage[i];
   }
@@ -176,7 +176,7 @@ void SubMinorModel::MakeRmsFactorImage(Image& rms_factor_image) {
 
 void SubMinorLoop::findPeakPositions(ImageSet& convolvedResidual) {
   Image integratedScratch(_width, _height);
-  convolvedResidual.GetLinearIntegrated(integratedScratch);
+  convolvedResidual.GetIntegrated(integratedScratch);
 
   if (!_rmsFactorImage.Empty()) {
     integratedScratch *= _rmsFactorImage;

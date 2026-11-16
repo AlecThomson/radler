@@ -67,7 +67,7 @@ DeconvolutionResult GenericClean::ExecuteMajorIteration(
   aocommon::Image integrated(width, height);
   aocommon::Image scratchA(convolution_width_, convolution_height_);
   aocommon::Image scratchB(convolution_width_, convolution_height_);
-  dirty_set.GetLinearIntegrated(integrated);
+  dirty_set.GetIntegrated(integrated);
   size_t componentX = 0;
   size_t componentY = 0;
   OptionalNumber<float> maxValue =
@@ -194,7 +194,7 @@ DeconvolutionResult GenericClean::ExecuteMajorIteration(
                             componentY, peakValues[i]);
       }
 
-      dirty_set.GetSquareIntegrated(integrated, scratchA);
+      dirty_set.GetIntegrated(integrated);
       maxValue = FindPeak(integrated, scratchA.Data(), componentX, componentY);
       peakIndex = componentX + componentY * width;
       if (maxValue && DivergenceLimit() != 0.0)

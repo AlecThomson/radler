@@ -193,7 +193,7 @@ void Radler::Perform(bool& another_iteration_required,
   model_set.LoadAndAverage(false);
 
   Image integrated(image_width_, image_height_);
-  residual_set.GetLinearIntegrated(integrated);
+  residual_set.GetIntegrated(integrated);
   log_receiver_.Debug << "Calculating standard deviation...\n";
   const std::pair<float, float> median_and_stddev =
       integrated.MedianAndStdDevFromMAD();

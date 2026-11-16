@@ -162,7 +162,7 @@ DeconvolutionResult AspAlgorithm::ExecuteMajorIteration(
     //
 
     // Find maximum for this scale
-    individually_convolved_images.GetLinearIntegrated(integrated);
+    individually_convolved_images.GetIntegrated(integrated);
     FindPeakDirect(integrated, scratch_a, scale_with_peak);
     LogReceiver().Debug << "Scale now "
                         << std::fabs(
@@ -382,7 +382,7 @@ void AspAlgorithm::FindScaleConvolvedMaxima(const ImageSet& image_set,
                                             ThreadedDeconvolutionTools& tools) {
   multiscale::MultiScaleTransforms ms_transforms(
       image_set.Width(), image_set.Height(), settings_.shape);
-  image_set.GetLinearIntegrated(integrated_scratch);
+  image_set.GetIntegrated(integrated_scratch);
   aocommon::UVector<float> transform_scales;
   aocommon::UVector<size_t> transform_indices;
   for (size_t scale_index = 0; scale_index != scale_infos_.size();

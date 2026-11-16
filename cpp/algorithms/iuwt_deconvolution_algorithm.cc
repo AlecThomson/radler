@@ -815,7 +815,7 @@ float IuwtDeconvolutionAlgorithm::PerformMajorIteration(
   cur_box_y_end_ = height_;
 
   Image dirty(width_, height_);
-  dirty_set.GetLinearIntegrated(dirty);
+  dirty_set.GetIntegrated(dirty);
   Image psf(width_, height_);
   dirty_set.GetIntegratedPsf(psf, psfs);
 
@@ -874,7 +874,7 @@ float IuwtDeconvolutionAlgorithm::PerformMajorIteration(
                                      height_);
         Subtract(dirty_set.Data(i), scratch);
       }
-      dirty_set.GetLinearIntegrated(dirty);
+      dirty_set.GetIntegrated(dirty);
 
       while (max_components.size() > initialComponents.size()) {
         initialComponents.push_back(max_components[initialComponents.size()]);

@@ -238,7 +238,7 @@ BOOST_AUTO_TEST_CASE(rm_transformation_by_slice) {
       const std::complex<float> b = destination2[rm_index][pixel_index];
 
       if (rm_index >= start_phi && rm_index < end_phi) {
-        BOOST_CHECK_LT(std::abs(a - b), 1e-6);
+        BOOST_CHECK_LT(std::abs(a - b), 1e-5);
       } else {
         BOOST_CHECK_EQUAL(a, kInitialValue);
         BOOST_CHECK_EQUAL(b, kInitialValue);

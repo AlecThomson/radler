@@ -653,7 +653,7 @@ DeconvolutionResult MultiScaleAlgorithm::ExecuteMajorIteration(
         }
 
         // Find maximum for this scale
-        individualConvolvedImages.GetLinearIntegrated(integratedScratch);
+        individualConvolvedImages.GetIntegrated(integratedScratch);
         FindPeakDirect(integratedScratch, scratch, scaleWithPeak);
         const float abs_peak_value = std::fabs(
             *scale_infos_[scaleWithPeak].max_unnormalized_image_value *
@@ -739,7 +739,7 @@ void MultiScaleAlgorithm::FindActiveScaleConvolvedMaxima(
     bool report_rms, ThreadedDeconvolutionTools& tools,
     multiscale::MultiScaleTransforms& msTransforms,
     const aocommon::UVector<bool>& empty_scales) {
-  image_set.GetLinearIntegrated(integrated_scratch);
+  image_set.GetIntegrated(integrated_scratch);
   aocommon::UVector<float> transformScales;
   aocommon::UVector<size_t> transformIndices;
   std::vector<const bool*> transformScaleMasks;
@@ -817,7 +817,7 @@ void MultiScaleAlgorithm::FindSquaredScaleConvolvedMaxima(
     const ScaleInfo& scale_entry = scale_infos_[scale_index];
     if (scale_entry.is_active) {
       if (scale_entry.scale == 0.0) {
-        image_set.GetSquareIntegrated(integrated_scratch, scratch);
+        image_set.GetSquareIntegrated(integrated_scratch);
       } else {
         std::vector<Image> transform_list;
         transform_list.reserve(image_set.Size());
@@ -829,7 +829,7 @@ void MultiScaleAlgorithm::FindSquaredScaleConvolvedMaxima(
         for (size_t i = 0; i != image_set.Size(); ++i) {
           convolved.SetImage(i, std::move(transform_list[i]));
         }
-        convolved.GetSquareIntegrated(integrated_scratch, scratch);
+        convolved.GetSquareIntegrated(integrated_scratch);
       }
       FindPeakDirect(integrated_scratch, scratch, scale_index);
     }

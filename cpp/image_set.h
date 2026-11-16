@@ -114,40 +114,6 @@ class ImageSet {
   void AssignAndStoreResidual(aocommon::LogReceiver& log_receiver);
 
   /**
-   * This function will calculate the integration over all images, squaring
-   * images that are in the same squared-image group. For example, with
-   * a squared group of [I, Q, ..] and another group [I2, Q2, ...], this
-   * will calculate:
-   *
-   * sqrt(I^2 + Q^2 + ..) + sqrt(I2^2 + Q2^2 ..) + ..
-   * ----------------------------------------------
-   *           1          +           1          + ..
-   *
-   * If the 'squared groups' are of size 1, the average of the groups will be
-   * returned (i.e., without square-rooting the square).
-   *
-   * If the squared joining option is set in the provided wsclean settings, the
-   * behaviour of this method changes. In that case, it will return the square
-   * root of the average squared value:
-   *
-   *       I^2 + Q^2 + ..  +  I2^2 + Q2^2 ..  + ..
-   * sqrt( --------------------------------------- )
-   *            1          +        1         + ..
-   *
-   * These formulae are such that the values will have normal flux values.
-   * @param dest Pre-allocated output array that will be filled with the
-   * integrated image.
-   * @param scratch Pre-allocated scratch space, same size as image.
-   */
-  void GetSquareIntegrated(aocommon::Image& dest,
-                           aocommon::Image& scratch) const {
-    if (square_joined_channels_)
-      GetSquareIntegratedWithSquaredChannels(dest);
-    else
-      GetSquareIntegratedWithNormalChannels(dest, scratch);
-  }
-
-  /**
    * This function will calculate the 'linear' integration over all images,
    * unless joined channels are requested to be squared. The method will return
    * the weighted average of all images. Normally,
@@ -158,12 +124,14 @@ class ImageSet {
    * @param dest Pre-allocated output array that will be filled with the average
    * values.
    */
-  void GetLinearIntegrated(aocommon::Image& dest) const {
+  void GetIntegrated(aocommon::Image& dest) const {
     if (square_joined_channels_)
-      GetSquareIntegratedWithSquaredChannels(dest);
+      GetSquareIntegrated(dest);
     else
       GetLinearIntegratedWithNormalChannels(dest);
   }
+
+  void GetSquareIntegrated(aocommon::Image& dest) const;
 
   void GetIntegratedPsf(aocommon::Image& dest,
                         const std::vector<aocommon::Image>& psfs);
@@ -308,11 +276,6 @@ class ImageSet {
   static void CopySmallerPart(const aocommon::Image& input,
                               aocommon::Image& output, size_t x1, size_t y1,
                               size_t x2, size_t y2, size_t old_width);
-
-  void GetSquareIntegratedWithNormalChannels(aocommon::Image& dest,
-                                             aocommon::Image& scratch) const;
-
-  void GetSquareIntegratedWithSquaredChannels(aocommon::Image& dest) const;
 
   void GetLinearIntegratedWithNormalChannels(aocommon::Image& dest) const;
 

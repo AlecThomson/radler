@@ -306,14 +306,17 @@ void ParallelDeconvolution::SetSpectrallyForcedImages(
 void ParallelDeconvolution::RunSubImage(
     SubImage& sub_image, ImageSet& data_image, const ImageSet& model_image,
     ImageSet& result_model, const std::vector<aocommon::Image>& psf_images,
-    double major_iteration_threshold, bool find_peak_only, std::mutex& mutex) {
+    double major_iteration_threshold, bool find_peak_only,
+    ParallelLocks& locks) {
   const size_t width = settings_.trimmed_image_width;
   const size_t height = settings_.trimmed_image_height;
 
   std::unique_ptr<ImageSet> sub_model;
   std::unique_ptr<ImageSet> sub_data;
   {
-    const std::lock_guard<std::mutex> lock(mutex);
+    // Shared lock: concurrent Trim() calls are safe, but a Trim() must not
+    // overlap with a CopyMasked() of another sub-image (see ParallelLocks).
+    const std::shared_lock<std::shared_mutex> lock(locks.data_mutex);
     sub_data =
         data_image.Trim(sub_image.x, sub_image.y, sub_image.x + sub_image.width,
                         sub_image.y + sub_image.height, width);
@@ -376,7 +379,7 @@ void ParallelDeconvolution::RunSubImage(
   }
 
   if (use_per_scale_masks_ || track_per_scale_masks_) {
-    const std::lock_guard<std::mutex> lock(mutex);
+    const std::lock_guard<std::mutex> lock(locks.scale_masks_mutex);
     ScaleMaskAlgorithm& scale_masking_algorithm =
         dynamic_cast<ScaleMaskAlgorithm&>(*algorithms_[sub_image.index]);
     // During the first iteration, multi_scale_algorithm will not have
@@ -458,7 +461,7 @@ void ParallelDeconvolution::RunSubImage(
   }
 
   if (track_per_scale_masks_ && converging && !find_peak_only) {
-    const std::lock_guard<std::mutex> lock(mutex);
+    const std::lock_guard<std::mutex> lock(locks.scale_masks_mutex);
     MultiScaleAlgorithm& multi_scale_algorithm =
         static_cast<class MultiScaleAlgorithm&>(*algorithms_[sub_image.index]);
     if (scale_masks_.empty()) {
@@ -502,7 +505,7 @@ void ParallelDeconvolution::RunSubImage(
     MultiScaleAlgorithm& algorithm =
         static_cast<MultiScaleAlgorithm&>(*algorithms_[sub_image.index]);
     if (converging) {
-      const std::lock_guard<std::mutex> lock(mutex);
+      const std::lock_guard<std::mutex> lock(locks.scale_masks_mutex);
       if (!component_list_) {
         component_list_ = std::make_unique<ComponentList>(
             width, height, algorithm.ScaleCount(), data_image.Size());
@@ -517,7 +520,8 @@ void ParallelDeconvolution::RunSubImage(
     algorithms_[sub_image.index]->SetMaxIterations(max_n_iter);
   } else {
     if (converging) {
-      const std::lock_guard<std::mutex> lock(mutex);
+      // Exclusive lock: other threads may be reading this region in Trim().
+      const std::unique_lock<std::shared_mutex> lock(locks.data_mutex);
       data_image.CopyMasked(*sub_data, sub_image.x, sub_image.y,
                             sub_image.boundary_mask.data());
     } else {
@@ -525,6 +529,9 @@ void ParallelDeconvolution::RunSubImage(
       // as it was before this iteration should be added to it.
       sub_model->SetImages(std::move(initial_model_images));
     }
+    // Bounding boxes of neighbouring sub-images overlap, so the additions
+    // must not run concurrently.
+    const std::lock_guard<std::mutex> lock(locks.model_mutex);
     result_model.AddSubImage(*sub_model, sub_image.x, sub_image.y);
   }
 }
@@ -601,7 +608,7 @@ ParallelDeconvolutionResult ParallelDeconvolution::ExecuteParallelRun(
       image, mask_, psf_offsets, settings_, psf_image_indices, *log_);
 
   // Initialize loggers
-  std::mutex mutex;
+  ParallelLocks locks;
   sub_image_logs_.Initialize(settings_.parallel.grid_width,
                              settings_.parallel.grid_height);
   for (size_t i = 0; i != algorithms_.size(); ++i) {
@@ -615,7 +622,7 @@ ParallelDeconvolutionResult ParallelDeconvolution::ExecuteParallelRun(
       0, algorithms_.size(), [&](size_t index) {
         sub_image_logs_.Activate(index);
         RunSubImage(subImages[index], data_image, model_image, resultModel,
-                    psf_images[psf_image_indices[index]], 0.0, true, mutex);
+                    psf_images[psf_image_indices[index]], 0.0, true, locks);
         sub_image_logs_.Deactivate(index);
 
         sub_image_logs_[index].Mute(false);
@@ -642,7 +649,7 @@ ParallelDeconvolutionResult ParallelDeconvolution::ExecuteParallelRun(
         sub_image_logs_.Activate(index);
         RunSubImage(subImages[index], data_image, model_image, resultModel,
                     psf_images[psf_image_indices[index]], mIterThreshold, false,
-                    mutex);
+                    locks);
         sub_image_logs_.Deactivate(index);
 
         sub_image_logs_[index].Mute(false);

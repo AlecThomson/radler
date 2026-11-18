@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <vector>
 
 #include <aocommon/image.h>
@@ -33,6 +34,21 @@ struct SubImage {
   aocommon::UVector<bool> boundary_mask;
   double peak;
   bool reached_major_threshold;
+};
+
+// Locks shared by the sub-image threads in ExecuteParallelRun().
+struct ParallelLocks {
+  // Guards the residual (data) image. Trim() takes a shared lock, so all
+  // sub-images can trim concurrently at the start of a pass. CopyMasked()
+  // takes an exclusive lock: although boundary masks partition the image, a
+  // Trim() reads the full bounding box of a sub-image, which overlaps the
+  // boundary masks of its neighbours.
+  std::shared_mutex data_mutex;
+  // Guards the result model. AddSubImage() adds the full bounding box of a
+  // sub-image, and bounding boxes of neighbouring sub-images overlap.
+  std::mutex model_mutex;
+  // Guards scale_masks_ and component_list_.
+  std::mutex scale_masks_mutex;
 };
 
 struct ParallelDeconvolutionResult {
@@ -124,7 +140,7 @@ class ParallelDeconvolution {
                    const ImageSet& model_image, ImageSet& result_model,
                    const std::vector<aocommon::Image>& psf_images,
                    double major_iteration_threshold, bool find_peak_only,
-                   std::mutex& mutex);
+                   ParallelLocks& locks);
 
   std::vector<std::unique_ptr<DeconvolutionAlgorithm>> algorithms_;
   logging::SubImageLogSet sub_image_logs_;

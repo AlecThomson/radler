@@ -14,6 +14,7 @@
 
 #include <schaapcommon/math/convolution.h>
 #include <schaapcommon/threading/recursivefor.h>
+#include <schaapcommon/threading/staticfor.h>
 #include <schaapcommon/threading/threadpool.h>
 #include <schaapcommon/threading/recursivefor.h>
 
@@ -187,10 +188,25 @@ void Radler::Perform(bool& another_iteration_required,
                      settings_.linked_polarizations, image_width_,
                      image_height_);
 
-  log_receiver_.Debug << "Loading residual images...\n";
-  residual_set.LoadAndAverage(true);
-  log_receiver_.Debug << "Loading model images...\n";
-  model_set.LoadAndAverage(false);
+  // Residual, model and PSF loads are independent: run them on the thread pool,
+  // limited by the thread settings (sequential if 1). Each load uses a single
+  // scratch image, so extra memory does not grow with the number of channels.
+  log_receiver_.Debug << "Loading residual, model and PSF images...\n";
+  std::vector<std::vector<aocommon::Image>> psf_images;
+  const size_t max_load_threads =
+      std::min(settings_.parallel.max_threads, settings_.thread_count);
+  schaapcommon::RunConstrainedStaticFor<size_t>(
+      0, 3, max_load_threads, [&](size_t start, size_t end) {
+        for (size_t task = start; task != end; ++task) {
+          if (task == 0) {
+            residual_set.LoadAndAverage(true);
+          } else if (task == 1) {
+            model_set.LoadAndAverage(false);
+          } else {
+            psf_images = residual_set.LoadAndAveragePsfs();
+          }
+        }
+      });
 
   Image integrated(image_width_, image_height_);
   residual_set.GetIntegrated(integrated);
@@ -284,10 +300,6 @@ void Radler::Perform(bool& another_iteration_required,
   } else if (settings_.auto_threshold_sigma) {
     parallel_deconvolution_->SetThreshold(final_threshold);
   }
-
-  log_receiver_.Debug << "Loading PSFs...\n";
-  const std::vector<std::vector<aocommon::Image>> psf_images =
-      residual_set.LoadAndAveragePsfs();
 
   if (auto_mask_is_enabled) {
     SetAutoMaskMode(model_set, auto_mask_is_finished_);

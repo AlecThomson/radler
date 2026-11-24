@@ -13,7 +13,7 @@
 
 namespace radler {
 
-BOOST_AUTO_TEST_SUITE(radler)
+BOOST_AUTO_TEST_SUITE(divergence)
 
 // This test case tries to deconvolve an image with several point sources
 // with direction dependent PSFs. It will however use one 'bad' PSF as
@@ -23,7 +23,7 @@ BOOST_AUTO_TEST_SUITE(radler)
 //
 // While this test was written for testing diverging behaviour, it also
 // is a nice test for direction-dependent PSFs.
-BOOST_AUTO_TEST_CASE(divergence) {
+void TestDivergence(AlgorithmType algorithm) {
   // The tested function will output log messages. Unit tests shouldn't output
   // to stdout, so prevent the logged output from appearing:
   aocommon::Logger::SetVerbosity(aocommon::LogVerbosityLevel::kQuiet);
@@ -47,7 +47,7 @@ BOOST_AUTO_TEST_CASE(divergence) {
   settings.parallel.grid_width = kSubImageGridSize;
   settings.parallel.grid_height = kSubImageGridSize;
   settings.divergence_limit = 4.0;
-  settings.algorithm_type = AlgorithmType::kGenericClean;
+  settings.algorithm_type = algorithm;
   settings.save_source_list = true;
 
   const size_t center_pixel = (kHeight / 2) * kWidth + (kWidth / 2);
@@ -56,10 +56,13 @@ BOOST_AUTO_TEST_CASE(divergence) {
   good_psf_image[center_pixel] = 1.0;
 
   aocommon::Image bad_psf_image(kWidth, kHeight, 0.0);
-  // By setting an off-centre pixel to non-zero, without a peak
-  // in the centre, the algorithm will diverge
+  // By setting an off-centre pixel much higher than
+  // the central value, the algorithm will diverge
   bad_psf_image[center_pixel - 2] = 2.0;
   bad_psf_image[center_pixel + 2] = 2.0;
+  // Radler requires a non-zero PSF centre pixel:
+  bad_psf_image[center_pixel] = 1e-3;
+  bad_psf_image[center_pixel] = 1e-3;
 
   aocommon::Image residual_image(kWidth, kHeight, 0.0);
 
@@ -140,6 +143,11 @@ BOOST_AUTO_TEST_CASE(divergence) {
   BOOST_REQUIRE_EQUAL(list.ComponentCount(0),
                       kSubImageGridSize * kSubImageGridSize * 2 - 2);
 }
+
+BOOST_AUTO_TEST_CASE(generic_clean) {
+  TestDivergence(AlgorithmType::kGenericClean);
+}
+BOOST_AUTO_TEST_CASE(multiscale) { TestDivergence(AlgorithmType::kMultiscale); }
 
 BOOST_AUTO_TEST_SUITE_END()
 }  // namespace radler

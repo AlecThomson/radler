@@ -199,11 +199,11 @@ void ConvolvePsfs(std::vector<Image>& convolved_psfs, const Image& psf,
                 ms_transforms, psf_spectrum);
 
     if (is_integrated) {
-      SetScaleInfo(
-          scale_entry,
+      const float psf_peak =
           convolved_psfs[scale_index]
-                        [psf.Width() / 2 + (psf.Height() / 2) * psf.Width()],
-          scales.size(), beam_size_in_pixels, scale_bias, minor_loop_gain, log);
+                        [psf.Width() / 2 + (psf.Height() / 2) * psf.Width()];
+      SetScaleInfo(scale_entry, psf_peak, scales.size(), beam_size_in_pixels,
+                   scale_bias, minor_loop_gain, log);
     }
   }
 }

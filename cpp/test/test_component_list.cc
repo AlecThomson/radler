@@ -177,6 +177,48 @@ BOOST_AUTO_TEST_CASE(merge_duplicates_edge_values) {
   BOOST_CHECK(std::isnan(values[1]));
 }
 
+BOOST_AUTO_TEST_CASE(extract_polarization) {
+  // 2 channels x 3 polarizations, stored channel-major: [c0p0 c0p1 c0p2 c1p0
+  // c1p1 c1p2], as in an ImageSet.
+  constexpr size_t kNPolarizations = 3;
+  ComponentList list(10, 10, 2, 2 * kNPolarizations);
+  std::vector<float> values = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f};
+  list.Add(1, 2, 0, values.data());
+  values = {-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f};
+  list.Add(3, 4, 1, values.data());
+  list.MergeDuplicates();
+
+  for (size_t p = 0; p != kNPolarizations; ++p) {
+    const ComponentList extracted = list.ExtractPolarization(p, kNPolarizations);
+    BOOST_CHECK_EQUAL(extracted.NFrequencies(), 2u);
+    BOOST_CHECK_EQUAL(extracted.NScales(), 2u);
+    BOOST_CHECK_EQUAL(extracted.Width(), 10u);
+    BOOST_CHECK_EQUAL(extracted.Height(), 10u);
+    BOOST_REQUIRE_EQUAL(extracted.ComponentCount(0), 1u);
+    BOOST_REQUIRE_EQUAL(extracted.ComponentCount(1), 1u);
+
+    size_t x;
+    size_t y;
+    std::vector<float> result(2);
+    extracted.GetComponent(0, 0, x, y, result.data());
+    BOOST_CHECK_EQUAL(x, 1u);
+    BOOST_CHECK_EQUAL(y, 2u);
+    BOOST_CHECK_EQUAL(result[0], float(1 + p));
+    BOOST_CHECK_EQUAL(result[1], float(4 + p));
+
+    extracted.GetComponent(1, 0, x, y, result.data());
+    BOOST_CHECK_EQUAL(x, 3u);
+    BOOST_CHECK_EQUAL(y, 4u);
+    BOOST_CHECK_EQUAL(result[0], -float(1 + p));
+    BOOST_CHECK_EQUAL(result[1], -float(4 + p));
+  }
+
+  BOOST_CHECK_THROW(list.ExtractPolarization(3, kNPolarizations),
+                    std::runtime_error);
+  BOOST_CHECK_THROW(list.ExtractPolarization(0, 4), std::runtime_error);
+  BOOST_CHECK_THROW(list.ExtractPolarization(0, 0), std::runtime_error);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
 
 }  // namespace radler

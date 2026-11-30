@@ -144,6 +144,38 @@ void ComponentList::Write(const std::string& filename,
   }
 }
 
+ComponentList ComponentList::ExtractPolarization(
+    size_t polarization_index, size_t n_polarizations) const {
+  if (n_polarizations == 0 || n_frequencies_ % n_polarizations != 0 ||
+      polarization_index >= n_polarizations) {
+    throw std::runtime_error(
+        "ComponentList::ExtractPolarization: invalid polarization index or "
+        "count");
+  }
+  const size_t n_channels = n_frequencies_ / n_polarizations;
+  ComponentList result(width_, height_, NScales(), n_channels);
+  // Copying preserves the merge state: unmerged components stay unmerged.
+  result.components_added_since_last_merge_ =
+      components_added_since_last_merge_;
+  for (size_t scale_index = 0; scale_index != NScales(); ++scale_index) {
+    const ScaleList& source = list_per_scale_[scale_index];
+    ScaleList& destination = result.list_per_scale_[scale_index];
+    destination.positions = source.positions;
+    const size_t n_components = source.positions.size();
+    destination.values.resize(n_components * n_channels);
+    for (size_t component = 0; component != n_components; ++component) {
+      const float* source_values = &source.values[component * n_frequencies_];
+      float* destination_values = &destination.values[component * n_channels];
+      // Pick every n_polarizations-th value, starting at polarization_index.
+      for (size_t channel = 0; channel != n_channels; ++channel) {
+        destination_values[channel] =
+            source_values[channel * n_polarizations + polarization_index];
+      }
+    }
+  }
+  return result;
+}
+
 void ComponentList::LoadFromImageSet(ImageSet& image_set, size_t scale_index) {
   components_added_since_last_merge_ = 0;
   list_per_scale_[scale_index].positions.clear();

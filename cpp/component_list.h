@@ -193,6 +193,26 @@ class ComponentList {
     return list_per_scale_[scale_index].positions;
   }
 
+  /**
+   * @brief Extract the values of a single polarization.
+   *
+   * In joined-polarization deconvolution, every component holds
+   * n_frequencies_ = n_channels * n_polarizations values. They are ordered
+   * like the images in an @ref ImageSet, i.e. channel-major:
+   * [ch0: pol0 ... polN-1, ch1: pol0 ... polN-1, ...].
+   * This returns a list with the same components (same scales, positions and
+   * order, so that component names are equal across polarizations) that holds
+   * only the n_channels values of the requested polarization. The result can
+   * then be written and spectrally fitted like a single-polarization list.
+   *
+   * @param polarization_index Index of the polarization within one channel
+   * group, i.e. the order of the entries in a WorkTable original group.
+   * @param n_polarizations Number of values per channel, which must divide
+   * NFrequencies().
+   */
+  ComponentList ExtractPolarization(size_t polarization_index,
+                                    size_t n_polarizations) const;
+
   size_t NScales() const { return list_per_scale_.size(); }
 
   size_t NFrequencies() const { return n_frequencies_; }

@@ -6,6 +6,8 @@
 #include <cassert>
 #include <cmath>
 #include <filesystem>
+#include <limits>
+#include <sstream>
 
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
@@ -17,6 +19,8 @@
 
 #include "settings.h"
 #include "test_config.h"
+#include "utils/load_and_store_image_accessor.h"
+#include "utils/load_image_accessor.h"
 
 namespace radler {
 /**
@@ -127,6 +131,74 @@ BOOST_FIXTURE_TEST_CASE(constructor_worktable, SettingsFixture) {
   Radler radler(settings, std::move(work_table), kBeamSize);
   BOOST_CHECK(radler.IsInitialized());
   BOOST_CHECK_EQUAL(radler.IterationNumber(), 0);
+}
+
+BOOST_FIXTURE_TEST_CASE(ms_rm_with_flagged_channel, SettingsFixture) {
+  using aocommon::Image;
+  using aocommon::Polarization;
+  using schaapcommon::fitters::SpectralFittingMode;
+
+  settings.algorithm_type = AlgorithmType::kMsRmDeconvolution;
+  settings.spectral_fitting.mode = SpectralFittingMode::kRotationMeasure;
+  settings.linked_polarizations = {Polarization::StokesQ,
+                                   Polarization::StokesU};
+  settings.squared_joins = true;
+  settings.multiscale.scale_list = {0.0};
+  settings.thread_count = 1;
+  settings.minor_loop_gain = 0.5;
+  settings.minor_iteration_count = 2;
+
+  constexpr size_t kNChannels = 3;
+  constexpr size_t kFlaggedChannel = 1;
+  auto table = std::make_unique<WorkTable>(std::vector<PsfOffset>{}, kNChannels,
+                                           kNChannels);
+  const size_t center = kHeight / 2 * kWidth + kWidth / 2;
+  Image psf(kWidth, kHeight, 0.0f);
+  psf[center] = 1.0f;
+  std::vector<Image> residuals(2 * kNChannels, Image(kWidth, kHeight));
+  std::vector<Image> models(2 * kNChannels, Image(kWidth, kHeight, 0.0f));
+  for (size_t channel = 0; channel != kNChannels; ++channel) {
+    for (size_t pol = 0; pol != 2; ++pol) {
+      const size_t index = 2 * channel + pol;
+      Image& residual = residuals[index];
+      auto entry = std::make_unique<WorkTableEntry>();
+      entry->original_channel_index = channel;
+      entry->polarization =
+          pol == 0 ? Polarization::StokesQ : Polarization::StokesU;
+      entry->band_start_frequency = entry->band_end_frequency =
+          130e6 + channel * 1e6;
+      if (channel == kFlaggedChannel) {
+        entry->image_weight = 0.0;
+        residual = std::numeric_limits<float>::quiet_NaN();
+      } else {
+        entry->image_weight = 1.0;
+        for (size_t pixel = 0; pixel != residual.Size(); ++pixel) {
+          residual[pixel] = 0.001f * (pixel % 5);
+        }
+        residual[center] = pol == 0 ? 1.0f : 0.5f;
+      }
+      if (pol == 0) {
+        entry->psf_accessors.emplace_back(
+            std::make_unique<utils::LoadOnlyImageAccessor>(psf));
+      }
+      entry->residual_accessor =
+          std::make_unique<utils::LoadAndStoreImageAccessor>(residual);
+      entry->model_accessor =
+          std::make_unique<utils::LoadAndStoreImageAccessor>(models[index]);
+      table->AddEntry(std::move(entry));
+    }
+  }
+
+  std::ostringstream log;
+  Radler radler(settings, std::move(table), kBeamSize, log);
+  bool another_iteration_required = false;
+  radler.Perform(another_iteration_required, 1);
+
+  BOOST_TEST_CONTEXT(log.str()) {
+    BOOST_REQUIRE_EQUAL(radler.IterationNumber(), 2);
+    BOOST_CHECK_CLOSE_FRACTION(models[0][center], 0.75f, 1e-5f);
+    BOOST_CHECK_CLOSE_FRACTION(residuals[0][center], 0.25f, 1e-5f);
+  }
 }
 
 BOOST_DATA_TEST_CASE_F(SettingsFixture, centered_source,

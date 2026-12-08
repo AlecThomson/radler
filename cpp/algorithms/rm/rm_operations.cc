@@ -82,9 +82,12 @@ void PartiallyTransformImageToRmBySlice(
                CImage& slice = rm_cube[rm];
                slice = 0.0f;
                for (size_t channel = 0; channel != n_channels; ++channel) {
-                 const aocommon::Image& q = images[channel * 2];
-                 const aocommon::Image& u = images[channel * 2 + 1];
-                 ComplexAddWithFactor(slice, q, u, factors[channel]);
+                 // Flagged channels can contain NaNs, so skip them.
+                 if (rm_fitter.GetWeight(channel) != 0.0f) {
+                   const aocommon::Image& q = images[channel * 2];
+                   const aocommon::Image& u = images[channel * 2 + 1];
+                   ComplexAddWithFactor(slice, q, u, factors[channel]);
+                 }
                }
                slice *= rm_fitter.GetNormalizationFactor(rm);
 

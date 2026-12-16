@@ -1,5 +1,10 @@
+#include <array>
+
 #include <boost/test/unit_test.hpp>
 
+#include <aocommon/logfilter.h>
+
+#include "algorithms/ms_rm_deconvolution.h"
 #include "algorithms/rm/rm_operations.h"
 
 using radler::algorithms::rm::CImage;
@@ -243,6 +248,95 @@ BOOST_AUTO_TEST_CASE(rm_transformation_by_slice) {
         BOOST_CHECK_EQUAL(a, kInitialValue);
         BOOST_CHECK_EQUAL(b, kInitialValue);
       }
+    }
+  }
+}
+
+BOOST_AUTO_TEST_CASE(multiscale_threshold_countdown) {
+  using aocommon::Polarization;
+  using schaapcommon::fitters::SpectralFitter;
+  using schaapcommon::fitters::SpectralFittingMode;
+
+  constexpr size_t kImageSize = 8;
+  constexpr size_t kNChannels = 4;
+  constexpr size_t kCountdownPasses = 10;
+  constexpr size_t kNSources = 1 + kCountdownPasses + 1;
+  const std::vector<double> frequencies{130e6, 131e6, 132e6, 133e6};
+  const std::vector<float> weights(kNChannels, 1.0f);
+  radler::WorkTable table({}, kNChannels, kNChannels);
+  for (size_t channel = 0; channel != kNChannels; ++channel) {
+    for (const auto polarization :
+         {Polarization::StokesQ, Polarization::StokesU}) {
+      auto entry = std::make_unique<radler::WorkTableEntry>();
+      entry->original_channel_index = channel;
+      entry->polarization = polarization;
+      entry->image_weight = weights[channel];
+      table.AddEntry(std::move(entry));
+    }
+  }
+  radler::ImageSet input(table, true,
+                         {Polarization::StokesQ, Polarization::StokesU},
+                         kImageSize, kImageSize);
+  for (size_t image = 0; image != input.Size(); ++image) {
+    for (size_t pixel = 0; pixel != input[image].Size(); ++pixel) {
+      input[image][pixel] = 0.01f * (pixel % 5);
+    }
+  }
+
+  // Each pass removes one source at a distinct Faraday depth. The brightest
+  // source is cleaned before the countdown starts, and one source remains
+  // above the threshold after the countdown expires.
+  const schaapcommon::fitters::RmFitter rm_fitter(frequencies, weights);
+  constexpr size_t kPhiStride = 3;
+  BOOST_REQUIRE_LT((kNSources - 1) * kPhiStride, rm_fitter.GetNPhi());
+  std::array<float, 2 * kNChannels> spectrum;
+  for (size_t source = 0; source != kNSources; ++source) {
+    rm_fitter.EvaluateRm(spectrum, source * kPhiStride,
+                         source == 0 ? 2.0f : 1.0f);
+    for (size_t image = 0; image != input.Size(); ++image) {
+      input[image].Value(2 + source % 5, 2 + source / 5) = spectrum[image];
+    }
+  }
+  aocommon::Image psf(kImageSize, kImageSize, 0.0f);
+  psf.Value(kImageSize / 2, kImageSize / 2) = 1.0f;
+  const std::vector<aocommon::Image> psfs(kNChannels, psf);
+  const auto [mean, stddev] = radler::algorithms::rm::AbsMeanAndStdDevEstimates(
+      radler::algorithms::rm::TransformImageToRm(rm_fitter, input));
+  BOOST_REQUIRE_GT(stddev, 0.0f);
+
+  aocommon::LogFilter log_receiver(aocommon::LogLevel::kWarning);
+  for (const bool final_stage : {false, true}) {
+    constexpr float kThreshold = 0.69f;
+    const float major_loop_gain = final_stage ? 1.0f : 0.52f;
+    radler::Settings::Multiscale settings;
+    settings.scale_list = {0.0};
+    radler::algorithms::MsRmDeconvolution algorithm(
+        settings, final_stage ? (kThreshold - mean) / stddev : 0.0f, 1.0, 1.0,
+        1.0);
+    algorithm.SetLogReceiver(log_receiver);
+    algorithm.SetSpectralFitter(
+        std::make_unique<SpectralFitter>(SpectralFittingMode::kRotationMeasure,
+                                         1, frequencies, weights),
+        2);
+    algorithm.SetMajorLoopGain(major_loop_gain);
+    algorithm.SetMinorLoopGain(1.0f);
+    algorithm.SetMaxIterations(20);
+    radler::ImageSet residual(input);
+    radler::ImageSet model(input.MakeUnsetCopy());
+    model = 0.0f;
+
+    BOOST_TEST_CONTEXT(
+        (final_stage ? "Final threshold" : "Major-loop threshold")) {
+      const auto result =
+          algorithm.ExecuteMajorIteration(residual, model, psfs);
+      BOOST_REQUIRE(result.starting_peak_value);
+      const float major_threshold =
+          (1.0f - major_loop_gain) * (*result.starting_peak_value - mean) +
+          mean;
+      BOOST_CHECK_EQUAL(algorithm.IterationNumber(), 1 + kCountdownPasses);
+      BOOST_CHECK_GT(result.final_peak_value,
+                     final_stage ? kThreshold : major_threshold);
+      BOOST_CHECK(result.another_iteration_required);
     }
   }
 }

@@ -245,6 +245,7 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
   const float full_threshold =
       auto_threshold_ ? (*auto_threshold_ * stddev + mean) : mean;
   const float first_threshold = std::max(full_threshold, major_threshold);
+  const bool is_final_threshold = first_threshold <= full_threshold;
 
   LogReceiver().Info << "RM noise estimate: "
                      << FluxDensity::ToNiceString(stddev) << ", offset by "
@@ -254,7 +255,7 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
                      << ", first threshold: "
                      << FluxDensity::ToNiceString(first_threshold)
                      << ", phi = " << rm_fitter.GetPhi(peak_phi_index) << '\n';
-  if (first_threshold <= full_threshold) {
+  if (is_final_threshold) {
     LogReceiver().Info << "Final stage threshold reached.\n";
   }
 
@@ -263,7 +264,11 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
   ImageSet rm_model_set(rm_work_table, kSquaredJoins, kLinkedPolarizations,
                         width, height);
 
-  while (peak_value > first_threshold && IterationNumber() < MaxIterations()) {
+  // The 10 was found through testing to be a reasonable number
+  constexpr size_t kThresholdCountdown = 10;
+  size_t threshold_countdown = kThresholdCountdown;
+  while (peak_value > first_threshold && IterationNumber() < MaxIterations() &&
+         threshold_countdown > 0) {
     rm_model_set = 0.0f;
     ImageSet& rm_residual_set = rm_image_sets[peak_phi_index];
     rm_residual_set[0] = rm::Real(residual_rm[peak_phi_index]);
@@ -274,6 +279,14 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
     constexpr float kSubminorGain = 0.2;
     const float subminor_threshold =
         (peak_value - mean) * (1.0f - kSubminorGain) + mean;
+    if (first_threshold > subminor_threshold) {
+      if (threshold_countdown == kThresholdCountdown) {
+        LogReceiver().Info << "RM peak is near the minor loop threshold. "
+                              "Initiating countdown.\n";
+      }
+      --threshold_countdown;
+      LogReceiver().Info << '(' << threshold_countdown << ") ";
+    }
     const double ms_threshold = std::max(first_threshold, subminor_threshold);
     multiscale_algorithm_->SetThreshold(ms_threshold);
     const DeconvolutionResult ms_result =
@@ -319,9 +332,9 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
                        << '\n';
   }
 
-  result.final_peak_value = peaks[peak_phi_index];
+  result.final_peak_value = peak_value;
   result.is_diverging = false;
-  result.another_iteration_required = peaks[peak_phi_index] > full_threshold;
+  result.another_iteration_required = peak_value > full_threshold;
   return result;
 }
 

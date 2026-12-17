@@ -618,8 +618,16 @@ ParallelDeconvolutionResult ParallelDeconvolution::ExecuteParallelRun(
   // Find the starting peak over all subimages
   ImageSet resultModel(model_image, model_image.Width(), model_image.Height());
   resultModel = 0.0;
-  schaapcommon::RecursiveFor::NestedRun(
-      0, algorithms_.size(), [&](size_t index) {
+
+  std::unique_ptr<schaapcommon::RecursiveFor> local_recursive_for;
+  schaapcommon::RecursiveFor* recursive_for =
+      schaapcommon::RecursiveFor::GetInstance();
+  if (!recursive_for) {
+    local_recursive_for = std::make_unique<schaapcommon::RecursiveFor>();
+    recursive_for = local_recursive_for.get();
+  }
+  recursive_for->ConstrainedDynamicRun(
+      0, algorithms_.size(), settings_.parallel.max_threads, [&](size_t index) {
         sub_image_logs_.Activate(index);
         RunSubImage(subImages[index], data_image, model_image, resultModel,
                     psf_images[psf_image_indices[index]], 0.0, true, locks);
@@ -644,8 +652,8 @@ ParallelDeconvolutionResult ParallelDeconvolution::ExecuteParallelRun(
   double mIterThreshold = start_peak_value * (1.0 - major_loop_gain);
 
   // Run the deconvolution
-  schaapcommon::RecursiveFor::NestedRun(
-      0, algorithms_.size(), [&](size_t index) {
+  recursive_for->ConstrainedDynamicRun(
+      0, algorithms_.size(), settings_.parallel.max_threads, [&](size_t index) {
         sub_image_logs_.Activate(index);
         RunSubImage(subImages[index], data_image, model_image, resultModel,
                     psf_images[psf_image_indices[index]], mIterThreshold, false,

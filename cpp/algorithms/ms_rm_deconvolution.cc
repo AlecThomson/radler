@@ -143,8 +143,11 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
         std::make_unique<schaapcommon::fitters::SpectralFitter>(
             schaapcommon::fitters::SpectralFittingMode::kNoFitting, 1),
         2);
-    InitializeConstantSettings(*multiscale_algorithm_);
   }
+  // This needs to be updated in every call:
+  // Parallel deconvolution temporarily sets the iteration limit to zero for
+  // peak finding and supplies a new sub-image mask each major cycle.
+  UpdateMultiscaleSettings(*multiscale_algorithm_);
 
   if (TrackPerScaleMasks() || UsePerScaleMasks()) {
     multiscale_algorithm_->SetAutoMaskMode(TrackPerScaleMasks(),
@@ -242,7 +245,8 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
     rm_residual_set[1] = rm::Imag(residual_rm[peak_phi_index]);
 
     rm_psfs[0] = aggregated_psf.SharedCopy();
-    multiscale_algorithm_->SetIterationNumber(IterationNumber());
+    const size_t iteration_at_start = IterationNumber();
+    multiscale_algorithm_->SetIterationNumber(iteration_at_start);
     constexpr float kSubminorGain = 0.2;
     const float subminor_threshold =
         (peak_value - mean) * (1.0f - kSubminorGain) + mean;
@@ -264,6 +268,12 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
       return ms_result;
     }
 
+    if (multiscale_algorithm_->IterationNumber() == iteration_at_start) {
+      LogReceiver().Warn << "Multi-scale RM deconvolution stopped because no "
+                            "components were found in multiscale substep.\n";
+      result.final_peak_value = peak_value;
+      return result;
+    }
     SetIterationNumber(multiscale_algorithm_->IterationNumber());
 
     SetIterationModel(rm_model_set, iteration_model_set, rm_fitter,
@@ -305,7 +315,7 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
   return result;
 }
 
-void MsRmDeconvolution::InitializeConstantSettings(
+void MsRmDeconvolution::UpdateMultiscaleSettings(
     MultiScaleAlgorithm& multiscale_algorithm) const {
   multiscale_algorithm.SetMaxIterations(MaxIterations());
   multiscale_algorithm.SetMinorLoopGain(MinorLoopGain());

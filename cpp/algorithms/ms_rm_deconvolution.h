@@ -49,16 +49,11 @@ class MsRmDeconvolution final : public DeconvolutionAlgorithm,
   }
 
  private:
-  /**
-   * Initialize the multiscale algorithm's constant settings (settings
-   * that don't change between iterations).
-   */
-  void InitializeConstantSettings(
+  void UpdateMultiscaleSettings(
       MultiScaleAlgorithm& multiscale_algorithm) const;
 
   Settings::Multiscale ms_settings_;
   aocommon::OptionalNumber<float> auto_threshold_;
-  std::optional<MultiScaleAlgorithm> multiscale_algorithm_;
   double beam_size_ = 0.0;
   double pixel_scale_x_ = 0.0;
   double pixel_scale_y_ = 0.0;
@@ -66,6 +61,7 @@ class MsRmDeconvolution final : public DeconvolutionAlgorithm,
   size_t rm_psf_kernel_half_size_ = 0;
   std::shared_ptr<aocommon::LogFilter> filtered_logger_;
   std::shared_ptr<aocommon::LogReceiver> normal_logger_;
+  std::optional<MultiScaleAlgorithm> multiscale_algorithm_;
 };
 }  // namespace radler::algorithms
 #endif

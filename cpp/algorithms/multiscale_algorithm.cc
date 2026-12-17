@@ -296,21 +296,21 @@ MultiScaleAlgorithm::MultiScaleAlgorithm(const Settings::Multiscale& settings,
 }
 
 MultiScaleAlgorithm::~MultiScaleAlgorithm() {
-  LogReceiver().Info << "Multi-scale cleaning summary:\n";
+  aocommon::Logger::Info << "Multi-scale cleaning summary:\n";
   size_t sumComponents = 0;
   float sumFlux = 0.0;
   for (const ScaleInfo& scaleEntry : scale_infos_) {
-    LogReceiver().Info << "- Scale " << round(scaleEntry.scale)
-                       << " px, nr of components cleaned: "
-                       << scaleEntry.n_components_cleaned << " ("
-                       << FluxDensity::ToNiceString(
-                              scaleEntry.total_flux_cleaned)
-                       << ")\n";
+    aocommon::Logger::Info << "- Scale " << round(scaleEntry.scale)
+                           << " px, nr of components cleaned: "
+                           << scaleEntry.n_components_cleaned << " ("
+                           << FluxDensity::ToNiceString(
+                                  scaleEntry.total_flux_cleaned)
+                           << ")\n";
     sumComponents += scaleEntry.n_components_cleaned;
     sumFlux += scaleEntry.total_flux_cleaned;
   }
-  LogReceiver().Info << "Total: " << sumComponents << " components ("
-                     << FluxDensity::ToNiceString(sumFlux) << ")\n";
+  aocommon::Logger::Info << "Total: " << sumComponents << " components ("
+                         << FluxDensity::ToNiceString(sumFlux) << ")\n";
 }
 
 DeconvolutionResult MultiScaleAlgorithm::ExecuteMajorIteration(

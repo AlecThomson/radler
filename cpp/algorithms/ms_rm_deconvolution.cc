@@ -2,14 +2,11 @@
 
 #include "rm/rm_operations.h"
 
-#include "utils/fft_size_calculations.h"
-
 #include <aocommon/progressbar.h>
 #include <aocommon/scopeexit.h>
 #include <aocommon/units/fluxdensity.h>
 
 #include <schaapcommon/threading/recursivefor.h>
-#include <schaapcommon/math/paddedconvolution.h>
 
 using aocommon::units::FluxDensity;
 using radler::algorithms::rm::CImage;
@@ -115,36 +112,6 @@ void SetIterationModel(const ImageSet& rm_model, ImageSet& destination_model,
       destination_q[i] -= i_value * rm_factor.imag();
       destination_u[i] += i_value * rm_factor.real();
     }
-  }
-}
-
-void ConvolveAndSubtractModel(ImageSet& residual_set,
-                              ImageSet& iteration_model_set,
-                              const std::vector<aocommon::Image>& psfs,
-                              double convolution_padding) {
-  const size_t width = residual_set.Width();
-  const size_t height = residual_set.Height();
-  const size_t n_channels = residual_set.NDeconvolutionChannels();
-  const size_t convolution_width =
-      utils::CalculateGoodFFTSize(convolution_padding * width);
-  const size_t convolution_height =
-      utils::CalculateGoodFFTSize(convolution_padding * height);
-  aocommon::Image convolution_scratch_a(convolution_width, convolution_height);
-  aocommon::Image convolution_scratch_b(convolution_width, convolution_height);
-  for (size_t channel = 0; channel != n_channels; ++channel) {
-    const aocommon::Image& psf = psfs[channel];
-
-    aocommon::Image& image_q = iteration_model_set[channel * 2];
-    schaapcommon::math::PaddedConvolution(
-        image_q, psf, convolution_scratch_a, convolution_scratch_b,
-        convolution_width, convolution_height);
-    residual_set[channel * 2] -= image_q;
-
-    aocommon::Image& image_u = iteration_model_set[channel * 2 + 1];
-    schaapcommon::math::PaddedConvolution(
-        image_u, psf, convolution_scratch_a, convolution_scratch_b,
-        convolution_width, convolution_height);
-    residual_set[channel * 2 + 1] -= image_u;
   }
 }
 
@@ -305,8 +272,8 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
 
     LogReceiver().Debug
         << "Convolving and subtracting model from residual...\n";
-    ConvolveAndSubtractModel(residual_set, iteration_model_set, psfs,
-                             convolution_padding_);
+    rm::ConvolveAndSubtractModel(residual_set, iteration_model_set, psfs,
+                                 convolution_padding_);
 
     const size_t n_phi = rm_fitter.GetNPhi();
     const size_t start_phi_index =

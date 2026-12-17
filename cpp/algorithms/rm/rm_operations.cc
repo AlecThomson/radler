@@ -1,7 +1,10 @@
 #include "rm_operations.h"
 
+#include "utils/fft_size_calculations.h"
+
 #include <aocommon/progressbar.h>
 
+#include <schaapcommon/math/paddedconvolution.h>
 #include <schaapcommon/threading/staticfor.h>
 
 namespace radler::algorithms::rm {
@@ -178,25 +181,25 @@ std::pair<float, float> AbsMeanAndStdDevEstimates(
   return {sum_median / rm_cube.size(), sum_stddev / rm_cube.size()};
 }
 
-Position FindPeak(const std::vector<CImage>& rm_cube) {
-  float peak_value = 0.0f;
-  Position peak_position{0, 0};
+Peak FindPeak(const std::vector<CImage>& rm_cube, const bool* clean_mask) {
+  float peak_norm = 0.0f;
+  Peak peak;
   for (size_t rm_index = 0; rm_index != rm_cube.size(); ++rm_index) {
     const CImage& slice = rm_cube[rm_index];
     for (size_t pixel = 0; pixel != slice.Size(); ++pixel) {
       const std::complex<float> value = slice[pixel];
       const float norm = std::norm(value);
-      if (norm > peak_value) {
-        peak_value = norm;
-        peak_position = {pixel, rm_index};
+      if (norm > peak_norm && (!clean_mask || clean_mask[pixel])) {
+        peak_norm = norm;
+        peak = {{pixel, rm_index}, value};
       }
     }
   }
-  return peak_position;
+  return peak;
 }
 
 std::vector<Position> FindPeakList(const std::vector<CImage>& rm_cube,
-                                   float threshold) {
+                                   float threshold, const bool* clean_mask) {
   std::vector<Position> peak_position;
   const float threshold_squared = threshold * threshold;
   for (size_t rm_index = 0; rm_index != rm_cube.size(); ++rm_index) {
@@ -204,7 +207,7 @@ std::vector<Position> FindPeakList(const std::vector<CImage>& rm_cube,
     for (size_t pixel = 0; pixel != slice.Size(); ++pixel) {
       const std::complex<float> value = slice[pixel];
       const float norm = std::norm(value);
-      if (norm >= threshold_squared) {
+      if (norm >= threshold_squared && (!clean_mask || clean_mask[pixel])) {
         peak_position.push_back({.pixel = pixel, .rm = rm_index});
       }
     }
@@ -212,22 +215,22 @@ std::vector<Position> FindPeakList(const std::vector<CImage>& rm_cube,
   return peak_position;
 }
 
-Position FindMaximumPeakInList(const std::vector<CImage>& rm_cube,
-                               const std::vector<Position>& peak_list) {
+Peak FindMaximumPeakInList(const std::vector<CImage>& rm_cube,
+                           const std::vector<Position>& peak_list) {
   assert(!peak_list.empty());
 
-  float peak_value = 0.0f;
-  Position peak_position{0, 0};
+  float peak_norm = 0.0f;
+  Peak peak;
   for (const Position& position : peak_list) {
     const CImage& slice = rm_cube[position.rm];
     const std::complex<float> value = slice[position.pixel];
     const float norm = std::norm(value);
-    if (norm > peak_value) {
-      peak_value = norm;
-      peak_position = position;
+    if (norm > peak_norm) {
+      peak_norm = norm;
+      peak = {position, value};
     }
   }
-  return peak_position;
+  return peak;
 }
 
 void SubtractPsf(std::vector<CImage>& residual, const std::vector<CImage>& psf,
@@ -266,6 +269,24 @@ void SubtractPsf(std::vector<CImage>& residual, const std::vector<CImage>& psf,
         ++psf_row;
       }
     }
+  }
+}
+
+void ConvolveAndSubtractModel(ImageSet& residual_set, ImageSet& model_increment,
+                              const std::vector<aocommon::Image>& psfs,
+                              double convolution_padding) {
+  const size_t convolution_width =
+      utils::CalculateGoodFFTSize(convolution_padding * residual_set.Width());
+  const size_t convolution_height =
+      utils::CalculateGoodFFTSize(convolution_padding * residual_set.Height());
+  aocommon::Image scratch_a(convolution_width, convolution_height);
+  aocommon::Image scratch_b(convolution_width, convolution_height);
+  for (size_t i = 0; i != residual_set.Size(); ++i) {
+    const aocommon::Image& psf = psfs[residual_set.PsfIndex(i)];
+    schaapcommon::math::PaddedConvolution(model_increment[i], psf, scratch_a,
+                                          scratch_b, convolution_width,
+                                          convolution_height);
+    residual_set[i] -= model_increment[i];
   }
 }
 

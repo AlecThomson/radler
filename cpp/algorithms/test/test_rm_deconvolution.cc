@@ -20,6 +20,58 @@ constexpr size_t kHeight = 8;
 
 BOOST_AUTO_TEST_SUITE(rm_deconvolution)
 
+BOOST_AUTO_TEST_CASE(convolve_and_subtract_model) {
+  using aocommon::Image;
+  using aocommon::Polarization;
+
+  constexpr std::array kPolarizations{Polarization::StokesQ,
+                                      Polarization::StokesU};
+  constexpr std::array kSidelobes{0.25f, -0.5f};
+  radler::WorkTable table({}, kSidelobes.size(), kSidelobes.size());
+  std::vector<Image> psfs;
+  for (size_t channel = 0; channel != kSidelobes.size(); ++channel) {
+    for (auto polarization : kPolarizations) {
+      auto entry = std::make_unique<radler::WorkTableEntry>();
+      entry->original_channel_index = channel;
+      entry->polarization = polarization;
+      entry->image_weight = 1.0;
+      table.AddEntry(std::move(entry));
+    }
+    Image& psf = psfs.emplace_back(kWidth, kHeight, 0.0f);
+    psf.Value(kWidth / 2, kHeight / 2) = 1.0f;
+    psf.Value(kWidth / 2 + 1, kHeight / 2 + 1) = kSidelobes[channel];
+    // This sidelobe falls outside the image for a component at x = 0.
+    psf.Value(kWidth / 2 - 1, kHeight / 2) = 0.5f;
+  }
+
+  constexpr float kInitialResidual = 5.0f;
+  radler::ImageSet residuals(table, true, {}, kWidth, kHeight);
+  radler::ImageSet model = residuals.MakeUnsetCopy();
+  residuals = kInitialResidual;
+  model = 0.0f;
+  for (size_t image = 0; image != model.Size(); ++image) {
+    model[image].Value(0, 1) = static_cast<float>(image + 1);
+  }
+
+  radler::algorithms::rm::ConvolveAndSubtractModel(residuals, model, psfs, 2.0);
+
+  for (size_t image = 0; image != model.Size(); ++image) {
+    const float component = static_cast<float>(image + 1);
+    Image expected(kWidth, kHeight, 0.0f);
+    expected.Value(0, 1) = component;
+    expected.Value(1, 2) =
+        component * kSidelobes[image / kPolarizations.size()];
+    for (size_t pixel = 0; pixel != expected.Size(); ++pixel) {
+      BOOST_TEST_CONTEXT("Image " << image << ", pixel " << pixel) {
+        BOOST_CHECK_SMALL(model[image][pixel] - expected[pixel], 1e-6f);
+        BOOST_CHECK_SMALL(
+            residuals[image][pixel] - (kInitialResidual - expected[pixel]),
+            1e-6f);
+      }
+    }
+  }
+}
+
 BOOST_AUTO_TEST_CASE(subtract_psf) {
   std::vector<CImage> residual(kNRm, CImage(kWidth, kHeight, 3.0f));
   std::vector<CImage> psf(kNRm, CImage(kWidth, kHeight, 1.0f));

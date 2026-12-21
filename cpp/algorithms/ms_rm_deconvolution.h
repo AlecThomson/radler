@@ -60,7 +60,6 @@ class MsRmDeconvolution final : public DeconvolutionAlgorithm,
   double convolution_padding_ = 1.1;
   size_t rm_psf_kernel_half_size_ = 0;
   std::shared_ptr<aocommon::LogFilter> filtered_logger_;
-  std::shared_ptr<aocommon::LogReceiver> normal_logger_;
   std::optional<MultiScaleAlgorithm> multiscale_algorithm_;
 };
 }  // namespace radler::algorithms

@@ -26,7 +26,6 @@ class MultiScaleAlgorithm final : public DeconvolutionAlgorithm,
   MultiScaleAlgorithm(const Settings::Multiscale& settings, double beamSize,
                       double pixelScaleX, double pixelScaleY,
                       bool trackComponents);
-  ~MultiScaleAlgorithm();
 
   MultiScaleAlgorithm(const MultiScaleAlgorithm&) = default;
   MultiScaleAlgorithm(MultiScaleAlgorithm&&) = delete;
@@ -66,8 +65,6 @@ class MultiScaleAlgorithm final : public DeconvolutionAlgorithm,
     size_t max_image_value_x = 0;
     size_t max_image_value_y = 0;
     bool is_active = false;
-    size_t n_components_cleaned = 0;
-    float total_flux_cleaned = 0.0;
   };
 
  private:

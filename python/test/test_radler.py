@@ -101,6 +101,28 @@ def test_num_threads(settings):
     rd.Radler(settings, psf, residual, model, BEAM_SIZE)
 
 
+def test_report_cleaning_statistics(settings, capfd):
+    settings.algorithm_type = rd.AlgorithmType.multiscale
+    settings.multiscale.scale_list = [0.0]
+    settings.thread_count = 1
+    settings.minor_iteration_count = 1
+    psf = get_psf()
+    residual = get_residual(1.0, 0, 0)
+    model = np.zeros_like(residual)
+    deconvolver = rd.Radler(settings, psf, residual, model, BEAM_SIZE)
+
+    deconvolver.perform(1)
+    assert "cleaning summary" not in capfd.readouterr().out
+
+    deconvolver.report_cleaning_statistics()
+    report = capfd.readouterr().out
+    assert report.count("Multi-scale cleaning summary:") == 1
+    assert "Total: 1 components" in report
+
+    del deconvolver
+    assert "cleaning summary" not in capfd.readouterr().out
+
+
 def test_input_dtype(settings):
     """
     Check that Radler constructor only accepts numpy arrays of dtype=np.float32

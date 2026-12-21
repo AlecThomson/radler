@@ -133,9 +133,10 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
   assert(Fitter().GetRmFitter());
 
   if (!multiscale_algorithm_) {
+    // The inner multiscale calls produce substantial output during peak
+    // finding and substeps. Only show their warnings and errors.
     filtered_logger_ =
         std::make_shared<aocommon::LogFilter>(aocommon::LogLevel::kWarning);
-    normal_logger_ = std::make_shared<aocommon::LogReceiver>();
     multiscale_algorithm_.emplace(ms_settings_, beam_size_, pixel_scale_x_,
                                   pixel_scale_y_, false);
     multiscale_algorithm_->SetLogReceiver(*filtered_logger_);
@@ -160,10 +161,6 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
       // Move the scale masks back to this class
       MoveScaleMasksFrom(*multiscale_algorithm_);
     }
-
-    // Give the algorithm a normal logger so that the statistics it outputs are
-    // shown.
-    multiscale_algorithm_->SetLogReceiver(*normal_logger_);
   });
 
   const size_t width = residual_set.Width();
@@ -197,9 +194,6 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
   std::vector<ImageSet> rm_image_sets =
       MakeRmImageSets(rm_work_table, n_phi, width, height);
 
-  // The peak finding produces quite a lot of output, so filter
-  // messages other than warnings or errors.
-  multiscale_algorithm_->SetLogReceiver(*filtered_logger_);
   LogReceiver().Debug << "Searching multi-scale peak components...\n";
   std::vector<float> peaks = ObtainRmPeaks(*multiscale_algorithm_, residual_rm,
                                            rm_image_sets, aggregated_psf);
@@ -260,11 +254,13 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
     }
     const double ms_threshold = std::max(first_threshold, subminor_threshold);
     multiscale_algorithm_->SetThreshold(ms_threshold);
-    const DeconvolutionResult ms_result =
+    DeconvolutionResult ms_result =
         multiscale_algorithm_->ExecuteMajorIteration(
             rm_image_sets[peak_phi_index], rm_model_set, rm_psfs);
     if (ms_result.is_diverging) {
-      multiscale_algorithm_->SetLogReceiver(*normal_logger_);
+      // The failing substep is discarded. Keep the statistics of substeps
+      // that have already been applied to the model.
+      ms_result.multiscale_statistics = std::move(result.multiscale_statistics);
       return ms_result;
     }
 
@@ -284,6 +280,7 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
         << "Convolving and subtracting model from residual...\n";
     rm::ConvolveAndSubtractModel(residual_set, iteration_model_set, psfs,
                                  convolution_padding_);
+    result.multiscale_statistics.Merge(ms_result.multiscale_statistics);
 
     const size_t n_phi = rm_fitter.GetNPhi();
     const size_t start_phi_index =
@@ -295,7 +292,6 @@ DeconvolutionResult MsRmDeconvolution::ExecuteMajorIteration(
     rm::PartiallyTransformImageToRm(residual_rm, rm_fitter, residual_set,
                                     start_phi_index, end_phi_index);
 
-    multiscale_algorithm_->SetLogReceiver(*filtered_logger_);
     LogReceiver().Debug << "Updating multi-scale peak components...\n";
     ObtainPartialRmPeaks(peaks, start_phi_index, end_phi_index,
                          *multiscale_algorithm_, residual_rm, rm_image_sets,

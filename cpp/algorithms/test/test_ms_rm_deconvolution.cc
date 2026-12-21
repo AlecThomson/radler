@@ -1,3 +1,5 @@
+#include <numbers>
+
 #include <boost/test/unit_test.hpp>
 
 #include "algorithms/ms_rm_deconvolution.h"
@@ -17,6 +19,8 @@ void CheckMultiscaleCleanSettings(size_t sub_image_grid_size) {
   constexpr size_t kFirstSource = kHeight / 2 * kWidth + kWidth / 4;
   constexpr size_t kSecondSource = kFirstSource + 2;
   constexpr double kMajorLoopGain = 0.2;
+  // The multiscale substep uses the RMS of the real and imaginary planes.
+  constexpr double kRmNormalization = 1.0 / std::numbers::sqrt2;
   const std::set<aocommon::Polarization> polarizations{Polarization::StokesQ,
                                                        Polarization::StokesU};
 
@@ -81,6 +85,11 @@ void CheckMultiscaleCleanSettings(size_t sub_image_grid_size) {
   BOOST_CHECK_EQUAL(deconvolution.FirstAlgorithm().IterationNumber(), 1);
   BOOST_CHECK_CLOSE_FRACTION(model[0][kFirstSource], 0.5f, 1e-5f);
   BOOST_CHECK_SMALL(model[0][kSecondSource], 1e-5f);
+  const auto& first_statistics = first_result.multiscale_statistics.Scales();
+  BOOST_REQUIRE_EQUAL(first_statistics.count(0.0f), 1);
+  BOOST_CHECK_EQUAL(first_statistics.at(0.0f).component_count, 1);
+  BOOST_CHECK_CLOSE_FRACTION(first_statistics.at(0.0f).flux_cleaned,
+                             0.5 * kRmNormalization, 1e-5);
 
   aocommon::UVector<bool> second_mask(kWidth * kHeight, false);
   second_mask[kSecondSource] = true;
@@ -92,6 +101,11 @@ void CheckMultiscaleCleanSettings(size_t sub_image_grid_size) {
   BOOST_CHECK_EQUAL(deconvolution.FirstAlgorithm().IterationNumber(), 2);
   BOOST_CHECK_CLOSE_FRACTION(model[0][kFirstSource], 0.5f, 1e-5f);
   BOOST_CHECK_CLOSE_FRACTION(model[0][kSecondSource], 1.0f, 1e-5f);
+  const auto& second_statistics = second_result.multiscale_statistics.Scales();
+  BOOST_REQUIRE_EQUAL(second_statistics.count(0.0f), 1);
+  BOOST_CHECK_EQUAL(second_statistics.at(0.0f).component_count, 1);
+  BOOST_CHECK_CLOSE_FRACTION(second_statistics.at(0.0f).flux_cleaned,
+                             kRmNormalization, 1e-5);
 }
 
 BOOST_AUTO_TEST_SUITE(ms_rm_deconvolution)

@@ -415,7 +415,7 @@ void ParallelDeconvolution::RunSubImage(
 
   const double peak_at_start = std::fabs(sub_image.peak);
 
-  const DeconvolutionResult result =
+  DeconvolutionResult result =
       algorithms_[sub_image.index]->ExecuteMajorIteration(*sub_data, *sub_model,
                                                           sub_psfs);
 
@@ -524,6 +524,7 @@ void ParallelDeconvolution::RunSubImage(
       const std::unique_lock<std::shared_mutex> lock(locks.data_mutex);
       data_image.CopyMasked(*sub_data, sub_image.x, sub_image.y,
                             sub_image.boundary_mask.data());
+      sub_image.multiscale_statistics = std::move(result.multiscale_statistics);
     } else {
       // The result model starts empty. Even when diverging, the model
       // as it was before this iteration should be added to it.
@@ -588,6 +589,7 @@ ParallelDeconvolutionResult ParallelDeconvolution::ExecuteSingleThreadedRun(
   global_result.another_iteration_required = result.another_iteration_required;
   global_result.start_peak = result.starting_peak_value;
   global_result.end_peak = result.final_peak_value;
+  global_result.multiscale_statistics = std::move(result.multiscale_statistics);
   return global_result;
 }
 
@@ -674,7 +676,8 @@ ParallelDeconvolutionResult ParallelDeconvolution::ExecuteParallelRun(
   ParallelDeconvolutionResult global_result;
   global_result.start_peak = start_peak_value;
   bool reachedMaxNIter = false;
-  for (SubImage& img : subImages) {
+  for (const SubImage& img : subImages) {
+    global_result.multiscale_statistics.Merge(img.multiscale_statistics);
     if (!img.reached_major_threshold) ++subImagesFinished;
     if (algorithms_[img.index]->IterationNumber() >=
         algorithms_[img.index]->MaxIterations()) {

@@ -249,6 +249,15 @@ void init_radler(py::module& m) {
             finished and the caller can do its last prediction-gridding round.
        )pbdoc",
           py::arg("major_iteration_number"))
+      .def(
+          "report_cleaning_statistics",
+          [](radler::Radler& self) {
+            py::scoped_ostream_redirect redirect(
+                std::cout, py::module_::import("sys").attr("stdout"));
+            self.ReportCleaningStatistics();
+          },
+          "Print cumulative multiscale component counts and cleaned flux per "
+          "scale. MSRM statistics are reported in the Faraday domain.")
       .def_property_readonly("iteration_number",
                              &radler::Radler::IterationNumber, R"pbdoc(
         Return minor loop iteration number of the underlying DeconvolutionAlgorithm.

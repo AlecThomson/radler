@@ -199,6 +199,59 @@ BOOST_FIXTURE_TEST_CASE(ms_rm_with_flagged_channel, SettingsFixture) {
     BOOST_CHECK_CLOSE_FRACTION(models[0][center], 0.75f, 1e-5f);
     BOOST_CHECK_CLOSE_FRACTION(residuals[0][center], 0.25f, 1e-5f);
   }
+
+  aocommon::Logger::SetVerbosity(aocommon::LogVerbosityLevel::kNormal);
+  log.str("");
+  radler.ReportCleaningStatistics();
+  BOOST_CHECK_NE(
+      log.str().find("Multi-scale RM cleaning summary (Faraday domain)"),
+      std::string::npos);
+  BOOST_CHECK_NE(log.str().find("Total: 2 components"), std::string::npos);
+}
+
+BOOST_FIXTURE_TEST_CASE(parallel_multiscale_cleaning_statistics,
+                        SettingsFixture) {
+  settings.algorithm_type = AlgorithmType::kMultiscale;
+  settings.multiscale.scale_list = {0.0};
+  settings.thread_count = 2;
+  settings.parallel.grid_width = 2;
+  settings.parallel.max_threads = 2;
+  settings.minor_loop_gain = 0.5;
+  settings.major_loop_gain = 0.4;
+  settings.initial_iteration_boost = 1.0;
+
+  aocommon::Image psf(kWidth, kHeight, 0.0f);
+  psf.Value(kWidth / 2, kHeight / 2) = 1.0f;
+  aocommon::Image residual(kWidth, kHeight, 0.0f);
+  residual.Value(kWidth / 4, kHeight / 2) = 1.0f;
+  residual.Value(3 * kWidth / 4, kHeight / 2) = 1.0f;
+  aocommon::Image model(kWidth, kHeight, 0.0f);
+
+  aocommon::Logger::SetVerbosity(aocommon::LogVerbosityLevel::kNormal);
+  std::ostringstream log;
+  Radler radler(settings, psf, residual, model, kBeamSize,
+                aocommon::Polarization::StokesI, log);
+  log.str("");
+  radler.ReportCleaningStatistics();
+  BOOST_CHECK(log.str().empty());
+
+  bool another_iteration_required = false;
+  radler.Perform(another_iteration_required, 1);
+  BOOST_REQUIRE(another_iteration_required);
+  radler.Perform(another_iteration_required, 2);
+  radler.FreeDeconvolutionAlgorithms();
+  BOOST_CHECK_EQUAL(log.str().find("cleaning summary"), std::string::npos);
+
+  const std::string expected =
+      "Multi-scale cleaning summary:\n"
+      "- Scale 0 px, components cleaned: 4 (1.5 Jy)\n"
+      "Total: 4 components (1.5 Jy)\n";
+  log.str("");
+  radler.ReportCleaningStatistics();
+  BOOST_CHECK_EQUAL(log.str(), expected);
+  log.str("");
+  radler.ReportCleaningStatistics();
+  BOOST_CHECK_EQUAL(log.str(), expected);
 }
 
 BOOST_DATA_TEST_CASE_F(SettingsFixture, centered_source,

@@ -34,6 +34,7 @@ struct SubImage {
   aocommon::UVector<bool> boundary_mask;
   double peak;
   bool reached_major_threshold;
+  MultiscaleStatistics multiscale_statistics;
 };
 
 // Locks shared by the sub-image threads in ExecuteParallelRun().
@@ -55,6 +56,7 @@ struct ParallelDeconvolutionResult {
   bool another_iteration_required;
   aocommon::OptionalNumber<float> start_peak;
   aocommon::OptionalNumber<float> end_peak;
+  MultiscaleStatistics multiscale_statistics;
 };
 
 class ParallelDeconvolution {

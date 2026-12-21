@@ -295,24 +295,6 @@ MultiScaleAlgorithm::MultiScaleAlgorithm(const Settings::Multiscale& settings,
   if (beam_size_in_pixels_ <= 0.0) beam_size_in_pixels_ = 1;
 }
 
-MultiScaleAlgorithm::~MultiScaleAlgorithm() {
-  aocommon::Logger::Info << "Multi-scale cleaning summary:\n";
-  size_t sumComponents = 0;
-  float sumFlux = 0.0;
-  for (const ScaleInfo& scaleEntry : scale_infos_) {
-    aocommon::Logger::Info << "- Scale " << round(scaleEntry.scale)
-                           << " px, nr of components cleaned: "
-                           << scaleEntry.n_components_cleaned << " ("
-                           << FluxDensity::ToNiceString(
-                                  scaleEntry.total_flux_cleaned)
-                           << ")\n";
-    sumComponents += scaleEntry.n_components_cleaned;
-    sumFlux += scaleEntry.total_flux_cleaned;
-  }
-  aocommon::Logger::Info << "Total: " << sumComponents << " components ("
-                         << FluxDensity::ToNiceString(sumFlux) << ")\n";
-}
-
 DeconvolutionResult MultiScaleAlgorithm::ExecuteMajorIteration(
     ImageSet& data_image, ImageSet& model_image,
     const std::vector<aocommon::Image>& psf_images) {
@@ -581,9 +563,9 @@ DeconvolutionResult MultiScaleAlgorithm::ExecuteMajorIteration(
       }
 
       SetIterationNumber(subLoop.CurrentIteration());
-      scale_infos_[scaleWithPeak].n_components_cleaned +=
-          (IterationNumber() - subMinorStartIteration);
-      scale_infos_[scaleWithPeak].total_flux_cleaned += subLoop.FluxCleaned();
+      result.multiscale_statistics.Add(
+          scale, IterationNumber() - subMinorStartIteration,
+          subLoop.FluxCleaned());
 
       for (size_t imageIndex = 0; imageIndex != data_image.Size();
            ++imageIndex) {
@@ -658,8 +640,7 @@ DeconvolutionResult MultiScaleAlgorithm::ExecuteMajorIteration(
         const float abs_peak_value = std::fabs(
             *scale_infos_[scaleWithPeak].max_unnormalized_image_value *
             scale_infos_[scaleWithPeak].bias_factor);
-        maxScaleInfo.n_components_cleaned++;
-        maxScaleInfo.total_flux_cleaned += abs_peak_value;
+        result.multiscale_statistics.Add(scale, 1, abs_peak_value);
 
         LogReceiver().Debug << "Scale now " << abs_peak_value << '\n';
         if (DivergenceLimit() != 0.0) {

@@ -67,7 +67,7 @@ void init_radler(py::module& m) {
                       double beam_size, size_t n_deconvolution_groups,
                       py::array_t<double>& frequencies,
                       py::array_t<double>& weights,
-                      aocommon::PolarizationEnum polarization) {
+                      aocommon::Polarization polarization) {
             if (settings.thread_count == 0) {
               throw std::runtime_error(
                   "Number of Radler threads should be > 0.");
@@ -211,7 +211,7 @@ void init_radler(py::module& m) {
           py::arg("beam_size"), py::arg("n_deconvolution_groups") = 0,
           py::arg("frequencies") = py::array_t<double>(),
           py::arg("weights") = py::array_t<double>(),
-          py::arg("polarization") = aocommon::PolarizationEnum::StokesI)
+          py::arg("polarization") = aocommon::Polarization::StokesI)
       // Perform needs a lambda-expression, as the boolean input is an
       // immutable type.
       .def(

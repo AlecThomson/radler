@@ -16,8 +16,8 @@ using schaapcommon::fitters::RmFitter;
 namespace radler::algorithms {
 namespace {
 
-inline const std::set<aocommon::PolarizationEnum> kLinkedPolarizations = {
-    aocommon::PolarizationEnum::StokesQ, aocommon::PolarizationEnum::StokesU};
+inline const std::set<aocommon::Polarization> kLinkedPolarizations = {
+    aocommon::Polarization::StokesQ, aocommon::Polarization::StokesU};
 
 WorkTable MakeRmWorkTable() {
   constexpr size_t kNDeconvolutionGroups = 1;
@@ -25,11 +25,11 @@ WorkTable MakeRmWorkTable() {
   WorkTable table(psf_offsets, kNDeconvolutionGroups, kNDeconvolutionGroups);
 
   std::unique_ptr<WorkTableEntry> entry_q = std::make_unique<WorkTableEntry>();
-  entry_q->polarization = aocommon::PolarizationEnum::StokesQ;
+  entry_q->polarization = aocommon::Polarization::StokesQ;
   entry_q->image_weight = 1.0f;
   table.AddEntry(std::move(entry_q));
   std::unique_ptr<WorkTableEntry> entry_u = std::make_unique<WorkTableEntry>();
-  entry_u->polarization = aocommon::PolarizationEnum::StokesU;
+  entry_u->polarization = aocommon::Polarization::StokesU;
   entry_u->image_weight = 1.0f;
   table.AddEntry(std::move(entry_u));
   return table;

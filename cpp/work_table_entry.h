@@ -29,7 +29,7 @@ struct WorkTableEntry {
   double band_start_frequency = 0.0;
   double band_end_frequency = 0.0;
 
-  aocommon::PolarizationEnum polarization = aocommon::PolarizationEnum::StokesI;
+  aocommon::Polarization polarization = aocommon::Polarization::StokesI;
 
   /**
    * In joined polarization mode, entries with equal original channel indices
@@ -82,12 +82,11 @@ struct WorkTableEntry {
   friend std::ostream& operator<<(std::ostream& output,
                                   const WorkTableEntry& entry) {
     return output << "  " << std::setw(2) << entry.index << " " << std::setw(3)
-                  << aocommon::Polarization::TypeToShortString(
-                         entry.polarization)
-                  << " " << std::setw(2) << entry.original_channel_index << " "
-                  << std::setw(4) << entry.mask_channel_index << " "
-                  << std::setw(8) << entry.original_interval_index << " "
-                  << std::setw(6) << entry.image_weight << " "
+                  << ToShortString(entry.polarization) << " " << std::setw(2)
+                  << entry.original_channel_index << " " << std::setw(4)
+                  << entry.mask_channel_index << " " << std::setw(8)
+                  << entry.original_interval_index << " " << std::setw(6)
+                  << entry.image_weight << " "
                   << round(entry.band_start_frequency * 1e-6) << "-"
                   << round(entry.band_end_frequency * 1e-6) << '\n';
   }

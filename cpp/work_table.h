@@ -107,7 +107,7 @@ class WorkTable {
   }
 
   Group GetOriginalSamePolarizationGroup(
-      aocommon::PolarizationEnum polarization) const {
+      aocommon::Polarization polarization) const {
     Group result;
     for (const std::unique_ptr<WorkTableEntry>& entry : entries_) {
       if (entry->polarization == polarization) result.emplace_back(entry.get());

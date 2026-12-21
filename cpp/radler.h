@@ -47,8 +47,7 @@ class Radler {
   Radler(const Settings& settings, const aocommon::Image& psf_image,
          aocommon::Image& residual_image, aocommon::Image& model_image,
          double beam_size,
-         aocommon::PolarizationEnum polarization =
-             aocommon::PolarizationEnum::StokesI,
+         aocommon::Polarization polarization = aocommon::Polarization::StokesI,
          std::ostream& log_stream = std::cout);
 
   ~Radler();

@@ -43,7 +43,7 @@ Radler::Radler(const Settings& settings, std::unique_ptr<WorkTable> table,
 
 Radler::Radler(const Settings& settings, const aocommon::Image& psf_image,
                aocommon::Image& residual_image, aocommon::Image& model_image,
-               double beam_size, aocommon::PolarizationEnum polarization,
+               double beam_size, aocommon::Polarization polarization,
                std::ostream& log_stream)
     : Radler(settings, beam_size, log_stream) {
   if (psf_image.Width() != settings.trimmed_image_width ||

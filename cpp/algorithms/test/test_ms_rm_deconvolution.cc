@@ -17,12 +17,12 @@ void CheckMultiscaleCleanSettings(size_t sub_image_grid_size) {
   constexpr size_t kFirstSource = kHeight / 2 * kWidth + kWidth / 4;
   constexpr size_t kSecondSource = kFirstSource + 2;
   constexpr double kMajorLoopGain = 0.2;
-  const std::set<aocommon::PolarizationEnum> polarizations{
-      Polarization::StokesQ, Polarization::StokesU};
+  const std::set<aocommon::Polarization> polarizations{Polarization::StokesQ,
+                                                       Polarization::StokesU};
 
   radler::WorkTable table({}, kNChannels, kNChannels);
   for (size_t channel = 0; channel != kNChannels; ++channel) {
-    for (aocommon::PolarizationEnum polarization : polarizations) {
+    for (aocommon::Polarization polarization : polarizations) {
       auto entry = std::make_unique<radler::WorkTableEntry>();
       entry->original_channel_index = channel;
       entry->polarization = polarization;

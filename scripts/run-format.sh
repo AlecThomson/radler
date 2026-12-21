@@ -8,7 +8,7 @@ SOURCE_DIR=$(dirname "$0")/..
 #relative to SOURCE_DIR.
 EXCLUDE_DIRS=(external build CMake python/docstrings)
 
-CLANG_FORMAT_BINARY=clang-format-14
+CLANG_FORMAT_BINARY=clang-format-15
 
 #End script configuration.
 

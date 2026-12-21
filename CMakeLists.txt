@@ -71,7 +71,7 @@ else()
   FetchContent_Declare(
     aocommon
     GIT_REPOSITORY https://gitlab.com/aroffringa/aocommon.git
-    GIT_TAG 5792e591d2781a6f5394a566ac4e2ab372cba6ac)
+    GIT_TAG a444c875f87f66ff22f09782c6afa5879912de64)
   FetchContent_MakeAvailable(aocommon)
   set(AOCOMMON_INCLUDE_DIR "${aocommon_SOURCE_DIR}/include")
   set(AOCOMMON_CMAKE_DIR "${aocommon_SOURCE_DIR}/CMake")
@@ -82,7 +82,7 @@ else()
   FetchContent_Declare(
     schaapcommon
     GIT_REPOSITORY https://git.astron.nl/RD/schaapcommon.git
-    GIT_TAG cd8bf5ce36d0917d23ed7cdc839ea6bf269129a3)
+    GIT_TAG 157045664acfbe088c5bb188b119a7f849b20a88)
   FetchContent_MakeAvailable(schaapcommon)
   set(SCHAAPCOMMON_SOURCE_DIR "${schaapcommon_SOURCE_DIR}")
 endif()

@@ -83,7 +83,7 @@ void TestDivergence(AlgorithmType algorithm) {
   std::unique_ptr<WorkTable> table = std::make_unique<WorkTable>(
       psf_offsets, n_original_channels, n_deconvolution_channels);
   std::unique_ptr<WorkTableEntry> e = std::make_unique<WorkTableEntry>();
-  e->polarization = aocommon::PolarizationEnum::StokesI;
+  e->polarization = aocommon::Polarization::StokesI;
   e->image_weight = 1.0;
   for (size_t i = 0; i != 25; ++i) {
     e->psf_accessors.emplace_back(

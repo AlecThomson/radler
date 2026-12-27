@@ -202,33 +202,32 @@ void init_settings(py::module& m) {
                      &radler::Settings::SpectralFitting::forced_filename,
                      DOC(radler_Settings_SpectralFitting_forced_filename));
 
-  py::enum_<aocommon::Polarization::PolarizationEnum>(
-      m, "Polarization",
-      "Selects polarization. Wraps aocommon::PolarizationEnum.")
-      .value("stokes_i", aocommon::PolarizationEnum::StokesI)
-      .value("stokes_q", aocommon::PolarizationEnum::StokesQ)
-      .value("stokes_u", aocommon::PolarizationEnum::StokesU)
-      .value("stokes_v", aocommon::PolarizationEnum::StokesV)
-      .value("rr", aocommon::PolarizationEnum::RR)
-      .value("rl", aocommon::PolarizationEnum::RL)
-      .value("lr", aocommon::PolarizationEnum::LR)
-      .value("ll", aocommon::PolarizationEnum::LL)
-      .value("xx", aocommon::PolarizationEnum::XX)
-      .value("xy", aocommon::PolarizationEnum::XY)
-      .value("yx", aocommon::PolarizationEnum::YX)
-      .value("yy", aocommon::PolarizationEnum::YY)
-      .value("full_stokes", aocommon::PolarizationEnum::FullStokes,
+  py::enum_<aocommon::Polarization>(
+      m, "Polarization", "Selects polarization. Wraps aocommon::Polarization.")
+      .value("stokes_i", aocommon::Polarization::StokesI)
+      .value("stokes_q", aocommon::Polarization::StokesQ)
+      .value("stokes_u", aocommon::Polarization::StokesU)
+      .value("stokes_v", aocommon::Polarization::StokesV)
+      .value("rr", aocommon::Polarization::RR)
+      .value("rl", aocommon::Polarization::RL)
+      .value("lr", aocommon::Polarization::LR)
+      .value("ll", aocommon::Polarization::LL)
+      .value("xx", aocommon::Polarization::XX)
+      .value("xy", aocommon::Polarization::XY)
+      .value("yx", aocommon::Polarization::YX)
+      .value("yy", aocommon::Polarization::YY)
+      .value("full_stokes", aocommon::Polarization::FullStokes,
              R"pbdoc(
         full_stokes is a special value representing that all four Stokes
         polarizations (I, Q, U, V) are stored.
       )pbdoc")
-      .value("instrumental", aocommon::PolarizationEnum::Instrumental, R"pbdoc(
+      .value("instrumental", aocommon::Polarization::Instrumental, R"pbdoc(
         instrumental is a special value representing that four polarizations are
         stored, and these are the 'raw' measurement set polarizations, e.g. xx,
         xy, yx, yy.
       )pbdoc")
       .value("diagonal_instrumental",
-             aocommon::PolarizationEnum::DiagonalInstrumental, R"pbdoc(
+             aocommon::Polarization::DiagonalInstrumental, R"pbdoc(
         diagonal_instrumentall is similar to @ref Instrumental, but refers to
         situations where only the diagonal instrumental values are of concern.
         It can for example refer to xx and yy; or ll and rr.

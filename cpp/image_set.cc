@@ -36,10 +36,9 @@ void StoreImage(aocommon::ImageAccessor& accessor,
 }
 }  // namespace
 
-ImageSet::ImageSet(
-    const WorkTable& table, bool squared_joins,
-    const std::set<aocommon::PolarizationEnum>& linked_polarizations,
-    size_t width, size_t height)
+ImageSet::ImageSet(const WorkTable& table, bool squared_joins,
+                   const std::set<aocommon::Polarization>& linked_polarizations,
+                   size_t width, size_t height)
     : images_(),
       square_joined_channels_(squared_joins),
       work_table_(&table),
@@ -219,7 +218,7 @@ void ImageSet::InterpolateAndStoreModel(
     for (size_t polarization_index = 0; polarization_index != n_polarizations;
          ++polarization_index) {
       log_receiver.Info << "Interpolating "
-                        << aocommon::Polarization::TypeToFullString(
+                        << ToFullString(
                                first_group[polarization_index]->polarization)
                         << " from " << NDeconvolutionChannels() << " to "
                         << NOriginalChannels() << " channels...\n";

@@ -15,6 +15,7 @@
 
 #include "image_set.h"
 #include "settings.h"
+#include "algorithms/multiscale_statistics.h"
 
 namespace radler {
 
@@ -53,6 +54,8 @@ struct DeconvolutionResult {
    * @ref Settings::divergence_limit .
    */
   bool is_diverging = false;
+  /** Multiscale components added to the model during this call. */
+  MultiscaleStatistics multiscale_statistics;
 };
 
 class DeconvolutionAlgorithm {

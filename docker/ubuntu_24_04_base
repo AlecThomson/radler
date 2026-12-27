@@ -9,7 +9,7 @@ RUN export DEBIAN_FRONTEND="noninteractive" && \
 	bison \
 	build-essential \
     	black \
-	clang-format-14 \
+	clang-format-15 \
 	clang-tidy \
         cmake \
 	doxygen \

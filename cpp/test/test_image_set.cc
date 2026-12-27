@@ -18,7 +18,7 @@
 #include <schaapcommon/fitters/spectralfitter.h>
 
 using aocommon::Image;
-using aocommon::PolarizationEnum;
+using aocommon::Polarization;
 
 namespace radler {
 
@@ -31,9 +31,9 @@ struct ImageSetFixtureBase {
                                         n_deconvolution_channels);
   }
 
-  void addToImageSet(size_t outChannel, PolarizationEnum pol,
-                     size_t frequencyMHz, double imageWeight = 1.0,
-                     Image* image = nullptr, bool read_write = false) {
+  void addToImageSet(size_t outChannel, Polarization pol, size_t frequencyMHz,
+                     double imageWeight = 1.0, Image* image = nullptr,
+                     bool read_write = false) {
     auto e = std::make_unique<WorkTableEntry>();
     e->original_channel_index = outChannel;
     e->polarization = pol;
@@ -97,7 +97,7 @@ BOOST_AUTO_TEST_SUITE(imageset)
 
 BOOST_FIXTURE_TEST_CASE(constructor_1, ImageSetFixture<1>) {
   const bool kSquareJoinedChannels = false;
-  const std::set<aocommon::PolarizationEnum> kLinkedPolarizations;
+  const std::set<aocommon::Polarization> kLinkedPolarizations;
   ImageSet dset(*table, kSquareJoinedChannels, kLinkedPolarizations, 2, 2);
   BOOST_CHECK_EQUAL(&dset.Table(), table.get());
   BOOST_CHECK_EQUAL(dset.NOriginalChannels(), 2u);
@@ -109,9 +109,9 @@ BOOST_FIXTURE_TEST_CASE(constructor_1, ImageSetFixture<1>) {
 
 BOOST_FIXTURE_TEST_CASE(constructor_2, ImageSetFixture<2>) {
   const bool kSquareJoinedChannels = true;
-  const std::set<aocommon::PolarizationEnum> kLinkedPolarizations{
-      aocommon::PolarizationEnum::StokesI, aocommon::PolarizationEnum::StokesQ,
-      aocommon::PolarizationEnum::StokesU, aocommon::PolarizationEnum::StokesV};
+  const std::set<aocommon::Polarization> kLinkedPolarizations{
+      aocommon::Polarization::StokesI, aocommon::Polarization::StokesQ,
+      aocommon::Polarization::StokesU, aocommon::Polarization::StokesV};
   ImageSet dset(*table, kSquareJoinedChannels, kLinkedPolarizations, 2, 2);
   BOOST_CHECK_EQUAL(dset.NOriginalChannels(), 2u);
   BOOST_CHECK_EQUAL(dset.PsfCount(), 2u);
@@ -168,8 +168,8 @@ BOOST_FIXTURE_TEST_CASE(xxyyNormalization, ImageSetFixtureBase) {
   initTable({}, 1, 1);
   addToImageSet(0, aocommon::Polarization::XX, 100);
   addToImageSet(0, aocommon::Polarization::YY, 100);
-  const std::set<PolarizationEnum> kLinkedPolarizations{
-      aocommon::Polarization::XX, aocommon::Polarization::YY};
+  const std::set<Polarization> kLinkedPolarizations{aocommon::Polarization::XX,
+                                                    aocommon::Polarization::YY};
   ImageSet dset(*table, false, kLinkedPolarizations, 2, 2);
   dset = 0.0;
   dset.Data(0)[3] = 7.0;
@@ -183,7 +183,7 @@ BOOST_FIXTURE_TEST_CASE(iqNormalization, ImageSetFixtureBase) {
   initTable({}, 1, 1);
   addToImageSet(0, aocommon::Polarization::StokesI, 100);
   addToImageSet(0, aocommon::Polarization::StokesQ, 100);
-  const std::set<PolarizationEnum> kLinkedPolarizations{
+  const std::set<Polarization> kLinkedPolarizations{
       aocommon::Polarization::StokesI, aocommon::Polarization::StokesQ};
   ImageSet dset(*table, false, kLinkedPolarizations, 2, 2);
   dset = 0.0;
@@ -211,7 +211,7 @@ BOOST_FIXTURE_TEST_CASE(iquvNormalization, ImageSetFixtureBase) {
   addToImageSet(0, aocommon::Polarization::StokesQ, 100);
   addToImageSet(0, aocommon::Polarization::StokesU, 100);
   addToImageSet(0, aocommon::Polarization::StokesV, 100);
-  const std::set<PolarizationEnum> kLinkedPolarizations{
+  const std::set<Polarization> kLinkedPolarizations{
       aocommon::Polarization::StokesI, aocommon::Polarization::StokesQ,
       aocommon::Polarization::StokesU, aocommon::Polarization::StokesV};
   ImageSet dset(*table, false, kLinkedPolarizations, 2, 2);
@@ -230,7 +230,7 @@ BOOST_FIXTURE_TEST_CASE(xx_xy_yx_yyNormalization, ImageSetFixtureBase) {
   addToImageSet(0, aocommon::Polarization::XY, 100);
   addToImageSet(0, aocommon::Polarization::YX, 100);
   addToImageSet(0, aocommon::Polarization::YY, 100);
-  const std::set<PolarizationEnum> kLinkedPolarizations{
+  const std::set<Polarization> kLinkedPolarizations{
       aocommon::Polarization::XX, aocommon::Polarization::XY,
       aocommon::Polarization::YX, aocommon::Polarization::YY};
   ImageSet dset(*table, false, kLinkedPolarizations, 2, 2);
@@ -255,7 +255,7 @@ BOOST_FIXTURE_TEST_CASE(xx_xy_yx_yy_2channel_Normalization,
   addToImageSet(1, aocommon::Polarization::XY, 200);
   addToImageSet(1, aocommon::Polarization::YX, 200);
   addToImageSet(1, aocommon::Polarization::YY, 200);
-  const std::set<PolarizationEnum> kLinkedPolarizations{
+  const std::set<Polarization> kLinkedPolarizations{
       aocommon::Polarization::XX, aocommon::Polarization::XY,
       aocommon::Polarization::YX, aocommon::Polarization::YY};
   ImageSet dset(*table, false, kLinkedPolarizations, 2, 2);
@@ -284,7 +284,7 @@ BOOST_FIXTURE_TEST_CASE(qu_squared_2channel_Normalization,
   addToImageSet(0, aocommon::Polarization::StokesU, 100);
   addToImageSet(1, aocommon::Polarization::StokesQ, 100);
   addToImageSet(1, aocommon::Polarization::StokesU, 100);
-  const std::set<PolarizationEnum> kJoinedPolarizations{
+  const std::set<Polarization> kJoinedPolarizations{
       aocommon::Polarization::StokesQ, aocommon::Polarization::StokesU};
   const bool kSquaredJoins = true;
   ImageSet dset(*table, kSquaredJoins, kJoinedPolarizations, 2, 2);
@@ -312,8 +312,8 @@ BOOST_FIXTURE_TEST_CASE(linked_xx_yy_2channel_Normalization,
   addToImageSet(1, aocommon::Polarization::XY, 200);
   addToImageSet(1, aocommon::Polarization::YX, 200);
   addToImageSet(1, aocommon::Polarization::YY, 200);
-  const std::set<PolarizationEnum> kLinkedPolarizations{
-      aocommon::Polarization::XX, aocommon::Polarization::YY};
+  const std::set<Polarization> kLinkedPolarizations{aocommon::Polarization::XX,
+                                                    aocommon::Polarization::YY};
   ImageSet dset(*table, false, kLinkedPolarizations, 2, 2);
   dset = 0.0;
   dset.Data(0)[2] = 7.5;
@@ -411,7 +411,7 @@ BOOST_FIXTURE_TEST_CASE(psfindex, ImageSetFixtureBase) {
     addToImageSet(ch, aocommon::Polarization::YX, 300, 2);
     addToImageSet(ch, aocommon::Polarization::YY, 400, 2);
   }
-  const std::set<PolarizationEnum> kLinkedPolarizations{
+  const std::set<Polarization> kLinkedPolarizations{
       aocommon::Polarization::XX, aocommon::Polarization::XY,
       aocommon::Polarization::YX, aocommon::Polarization::YY};
   ImageSet dset(*table, false, kLinkedPolarizations, 2, 2);
@@ -429,8 +429,7 @@ BOOST_FIXTURE_TEST_CASE(psfindex, ImageSetFixtureBase) {
 BOOST_FIXTURE_TEST_CASE(load_and_average, ImageSetFixtureBase) {
   initTable({}, 6, 2);
   const size_t nPol = 2;
-  const PolarizationEnum pols[nPol] = {PolarizationEnum::XX,
-                                       PolarizationEnum::YY};
+  const Polarization pols[nPol] = {Polarization::XX, Polarization::YY};
   const size_t width = 7;
   const size_t height = 9;
   const std::vector<double> weights{4.0, 4.0, 0.0, 0.0, 1.0, 1.0};
@@ -443,8 +442,8 @@ BOOST_FIXTURE_TEST_CASE(load_and_average, ImageSetFixtureBase) {
       addToImageSet(ch, pols[p], 100 + ch, weights[ch], &storedImages[index]);
     }
   }
-  const std::set<PolarizationEnum> kLinkedPolarizations{
-      aocommon::Polarization::XX, aocommon::Polarization::YY};
+  const std::set<Polarization> kLinkedPolarizations{aocommon::Polarization::XX,
+                                                    aocommon::Polarization::YY};
 
   ImageSet imageSet(*table, false, kLinkedPolarizations, width, height);
   imageSet.LoadAndAverage(false);
@@ -626,11 +625,11 @@ BOOST_FIXTURE_TEST_CASE(interpolate_and_store_model, ImageSetFixtureBase) {
   constexpr size_t kWidth = 7;
   constexpr size_t kHeight = 9;
   constexpr size_t kNPolarizations = 4;
-  constexpr PolarizationEnum pols[kNPolarizations] = {
-      PolarizationEnum::StokesI,
-      PolarizationEnum::StokesQ,
-      PolarizationEnum::StokesU,
-      PolarizationEnum::StokesV,
+  constexpr Polarization pols[kNPolarizations] = {
+      Polarization::StokesI,
+      Polarization::StokesQ,
+      Polarization::StokesU,
+      Polarization::StokesV,
   };
   std::vector<Image> stored_images(table->OriginalGroups().size() *
                                    kNPolarizations);
@@ -645,8 +644,8 @@ BOOST_FIXTURE_TEST_CASE(interpolate_and_store_model, ImageSetFixtureBase) {
                     true);
     }
   }
-  const std::set<PolarizationEnum> kLinkedPolarizations(std::begin(pols),
-                                                        std::end(pols));
+  const std::set<Polarization> kLinkedPolarizations(std::begin(pols),
+                                                    std::end(pols));
   ImageSet image_set(*table, false, kLinkedPolarizations, kWidth, kHeight);
   BOOST_CHECK_EQUAL(image_set.NDeconvolutionChannels(),
                     kNDeconvolutionChannels);

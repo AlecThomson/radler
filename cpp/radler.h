@@ -18,6 +18,7 @@ namespace radler {
 // Forward declarions since these classes aren't part of Radler's public
 // interface.
 namespace algorithms {
+class MultiscaleStatistics;
 class ParallelDeconvolution;
 }  // namespace algorithms
 namespace utils {
@@ -47,8 +48,7 @@ class Radler {
   Radler(const Settings& settings, const aocommon::Image& psf_image,
          aocommon::Image& residual_image, aocommon::Image& model_image,
          double beam_size,
-         aocommon::PolarizationEnum polarization =
-             aocommon::PolarizationEnum::StokesI,
+         aocommon::Polarization polarization = aocommon::Polarization::StokesI,
          std::ostream& log_stream = std::cout);
 
   ~Radler();
@@ -72,6 +72,15 @@ class Radler {
    * @param major_iteration_number Major loop number (1-based), should be >= 1.
    */
   void Perform(bool& another_iteration_required, size_t major_iteration_number);
+
+  /**
+   * Report cumulative multiscale component counts and cleaned flux per scale
+   * to the configured log stream. MSRM statistics are in the Faraday domain.
+   * Call between or after Perform() calls. The statistics remain available
+   * after FreeDeconvolutionAlgorithms(), and reporting does not reset them.
+   * If no multiscale components have been cleaned, this method is silent.
+   */
+  void ReportCleaningStatistics();
 
   void FreeDeconvolutionAlgorithms();
 
@@ -108,6 +117,7 @@ class Radler {
 
   aocommon::LogReceiver log_receiver_;
   std::unique_ptr<algorithms::ParallelDeconvolution> parallel_deconvolution_;
+  std::unique_ptr<algorithms::MultiscaleStatistics> multiscale_statistics_;
 
   aocommon::UVector<bool> clean_mask_;
 

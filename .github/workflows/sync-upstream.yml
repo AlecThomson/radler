@@ -1,0 +1,70 @@
+# Keep main, github and extract-polarization up to date with upstream main on
+# ASTRON's GitLab.
+#
+# main is an exact copy of upstream and is only ever fast-forwarded.
+#
+# github and extract-polarization have commits of their own, so upstream is
+# merged into them. Never rebase or force-push extract-polarization: the branch
+# multipol-source-list of AlecThomson/wsclean builds against its commits. Both
+# merge from GitLab directly. In particular, never merge github into
+# extract-polarization, which is to go upstream without this file.
+#
+# If a branch cannot be updated, its job fails and the branch is left untouched.
+# This file is on github because scheduled workflows only run from the default
+# branch.
+name: Sync main, github and extract-polarization from GitLab
+
+on:
+  schedule:
+    - cron: "27 3 * * *" # Daily, 03:27 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+
+env:
+  UPSTREAM: https://git.astron.nl/RD/radler.git
+
+jobs:
+  fast-forward:
+    name: Fast-forward main
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      # The push is rejected if main has commits that upstream does not.
+      - name: Update main
+        run: |
+          git fetch --no-tags "$UPSTREAM" main
+          git push origin FETCH_HEAD:refs/heads/main
+
+  merge:
+    name: Merge into ${{ matrix.branch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [github, extract-polarization]
+    env:
+      BRANCH: ${{ matrix.branch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.branch }}
+          fetch-depth: 0 # Merging needs the full history
+
+      - name: Merge upstream main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags "$UPSTREAM" main
+          git merge --no-edit -m "Merge upstream main into $BRANCH" FETCH_HEAD
+          git push origin "HEAD:refs/heads/$BRANCH"

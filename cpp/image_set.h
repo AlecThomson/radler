@@ -22,7 +22,7 @@ namespace radler {
 class ImageSet {
  public:
   ImageSet(const WorkTable& table, bool squared_joins,
-           const std::set<aocommon::PolarizationEnum>& linked_polarizations,
+           const std::set<aocommon::Polarization>& linked_polarizations,
            size_t width, size_t height);
 
   /**
@@ -230,7 +230,7 @@ class ImageSet {
 
   bool SquareJoinedChannels() const { return square_joined_channels_; }
 
-  const std::set<aocommon::PolarizationEnum>& LinkedPolarizations() const {
+  const std::set<aocommon::Polarization>& LinkedPolarizations() const {
     return linked_polarizations_;
   }
 
@@ -248,23 +248,21 @@ class ImageSet {
   void InitializePolFactor() {
     const WorkTable::Group& first_channel_group =
         work_table_->OriginalGroups().front();
-    std::set<aocommon::PolarizationEnum> pols;
+    std::set<aocommon::Polarization> pols;
     bool all_stokes_without_i = true;
     for (const WorkTableEntry* entry : first_channel_group) {
       if (linked_polarizations_.empty() ||
           linked_polarizations_.count(entry->polarization) != 0) {
-        if (!aocommon::Polarization::IsStokes(entry->polarization) ||
+        if (!IsStokes(entry->polarization) ||
             entry->polarization == aocommon::Polarization::StokesI)
           all_stokes_without_i = false;
         pols.insert(entry->polarization);
       }
     }
-    const bool is_dual =
-        pols.size() == 2 && aocommon::Polarization::HasDualPolarization(pols);
+    const bool is_dual = pols.size() == 2 && HasDualPolarization(pols);
     const bool is_full =
         pols.size() == 4 &&
-        (aocommon::Polarization::HasFullLinearPolarization(pols) ||
-         aocommon::Polarization::HasFullCircularPolarization(pols));
+        (HasFullLinearPolarization(pols) || HasFullCircularPolarization(pols));
     if (all_stokes_without_i)
       polarization_normalization_factor_ = 1.0 / pols.size();
     else if (is_dual || is_full)
@@ -291,7 +289,7 @@ class ImageSet {
   std::vector<size_t> entry_index_to_image_index_;
   aocommon::UVector<size_t> image_index_to_psf_index_;
   float polarization_normalization_factor_;
-  std::set<aocommon::PolarizationEnum> linked_polarizations_;
+  std::set<aocommon::Polarization> linked_polarizations_;
 };
 }  // namespace radler
 #endif  // RADLER_IMAGE_SET_H_

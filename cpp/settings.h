@@ -195,7 +195,7 @@ struct Settings {
    * polarizations that are being deconvolved. However, the list can also list a
    * subset of the full list of imaged polarizations.
    */
-  std::set<aocommon::PolarizationEnum> linked_polarizations;
+  std::set<aocommon::Polarization> linked_polarizations;
 
   /**
    * Settings for parallel deconvolution that uses multi-threading over

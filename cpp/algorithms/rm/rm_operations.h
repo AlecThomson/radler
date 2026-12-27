@@ -25,6 +25,11 @@ struct Position {
   size_t rm;
 };
 
+struct Peak {
+  Position position{};
+  std::complex<float> value{};
+};
+
 /**
  * Subtracts the full psf at a specific position and multiplied with a given
  * value. This can be used to correct the residual image inside clean
@@ -38,6 +43,14 @@ struct Position {
  */
 void SubtractPsf(std::vector<CImage>& residual, const std::vector<CImage>& psf,
                  Position position, std::complex<float> factor);
+
+/**
+ * Convolves the newly added model images in place with their channel PSFs and
+ * subtracts them from the residual images for each channel.
+ */
+void ConvolveAndSubtractModel(ImageSet& residual_set, ImageSet& model_increment,
+                              const std::vector<aocommon::Image>& psfs,
+                              double convolution_padding);
 
 /**
  * Calculates an RM cube from the frequency cube.
@@ -106,24 +119,26 @@ std::pair<float, float> AbsMeanAndStdDevEstimates(
     const std::vector<CImage>& rm_cube);
 
 /**
- * Find the position in @p rm_cube with the highest absolute value.
+ * Finds the peak with the highest absolute value, or returns a zero value if
+ * no nonzero peak is found. A non-null mask selects the same pixels in every
+ * RM slice.
  */
-Position FindPeak(const std::vector<CImage>& rm_cube);
+Peak FindPeak(const std::vector<CImage>& rm_cube, const bool* clean_mask);
 
 /**
  * Finds positions for all values for which their absolute value is higher
- * than a given @p threshold.
+ * than or equal to @p threshold and which are allowed by @p clean_mask, if set.
  */
 std::vector<Position> FindPeakList(const std::vector<CImage>& rm_cube,
-                                   float threshold);
+                                   float threshold, const bool* clean_mask);
 
 /**
- * Given a list of positions, find the position in the RM cube with the highest
+ * Given a list of positions, find the peak in the RM cube with the highest
  * absolute value. This can be used to speed up peak finding, by only
  * considering a predetermined list.
  */
-Position FindMaximumPeakInList(const std::vector<CImage>& rm_cube,
-                               const std::vector<Position>& peak_list);
+Peak FindMaximumPeakInList(const std::vector<CImage>& rm_cube,
+                           const std::vector<Position>& peak_list);
 
 /**
  * Trim an RM cube. Each slice is trimmed to have a size of

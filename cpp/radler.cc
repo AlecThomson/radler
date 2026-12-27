@@ -43,7 +43,7 @@ Radler::Radler(const Settings& settings, std::unique_ptr<WorkTable> table,
 
 Radler::Radler(const Settings& settings, const aocommon::Image& psf_image,
                aocommon::Image& residual_image, aocommon::Image& model_image,
-               double beam_size, aocommon::PolarizationEnum polarization,
+               double beam_size, aocommon::Polarization polarization,
                std::ostream& log_stream)
     : Radler(settings, beam_size, log_stream) {
   if (psf_image.Width() != settings.trimmed_image_width ||
@@ -87,6 +87,8 @@ Radler::Radler(const Settings& settings, double beam_size,
       parallel_deconvolution_(
           std::make_unique<algorithms::ParallelDeconvolution>(settings_,
                                                               log_receiver_)),
+      multiscale_statistics_(
+          std::make_unique<algorithms::MultiscaleStatistics>()),
       image_width_(settings_.trimmed_image_width),
       image_height_(settings_.trimmed_image_height),
       pixel_scale_x_(settings_.pixel_scale.x),
@@ -125,6 +127,29 @@ ComponentList Radler::GetComponentList() const {
 const algorithms::DeconvolutionAlgorithm& Radler::MaxScaleCountAlgorithm()
     const {
   return parallel_deconvolution_->MaxScaleCountAlgorithm();
+}
+
+void Radler::ReportCleaningStatistics() {
+  const auto& scales = multiscale_statistics_->Scales();
+  if (scales.empty()) return;
+
+  if (settings_.algorithm_type == AlgorithmType::kMsRmDeconvolution) {
+    log_receiver_.Info << "Multi-scale RM cleaning summary (Faraday domain):\n";
+  } else {
+    log_receiver_.Info << "Multi-scale cleaning summary:\n";
+  }
+  size_t total_components = 0;
+  double total_flux = 0.0;
+  for (const auto& [scale, statistics] : scales) {
+    log_receiver_.Info << "- Scale " << scale << " px, components cleaned: "
+                       << statistics.component_count << " ("
+                       << FluxDensity::ToNiceString(statistics.flux_cleaned)
+                       << ")\n";
+    total_components += statistics.component_count;
+    total_flux += statistics.flux_cleaned;
+  }
+  log_receiver_.Info << "Total: " << total_components << " components ("
+                     << FluxDensity::ToNiceString(total_flux) << ")\n";
 }
 
 void Radler::SetAutoMaskMode(ImageSet& model_set, bool use_mask) {
@@ -314,7 +339,7 @@ void Radler::Perform(bool& another_iteration_required,
                        << '\n';
   }
 
-  const algorithms::ParallelDeconvolutionResult result =
+  algorithms::ParallelDeconvolutionResult result =
       parallel_deconvolution_->ExecuteMajorIteration(
           residual_set, model_set, psf_images, table_->PsfOffsets(),
           major_loop_gain);
@@ -386,15 +411,19 @@ void Radler::Perform(bool& another_iteration_required,
         parallel_deconvolution_->SetThreshold(final_threshold);
       }
       SetAutoMaskMode(model_set, true);
-      parallel_deconvolution_->ExecuteMajorIteration(
-          residual_set, model_set, psf_images, table_->PsfOffsets(),
-          continued_loop_gain);
+      const algorithms::ParallelDeconvolutionResult continued_result =
+          parallel_deconvolution_->ExecuteMajorIteration(
+              residual_set, model_set, psf_images, table_->PsfOffsets(),
+              continued_loop_gain);
+      result.multiscale_statistics.Merge(
+          continued_result.multiscale_statistics);
     }
   }
 
   residual_set.AssignAndStoreResidual(log_receiver_);
   model_set.InterpolateAndStoreModel(
       parallel_deconvolution_->FirstAlgorithm().Fitter(), log_receiver_);
+  multiscale_statistics_->Merge(result.multiscale_statistics);
 }
 
 std::unique_ptr<schaapcommon::fitters::SpectralFitter>

@@ -134,7 +134,7 @@ BOOST_AUTO_TEST_CASE(print_entries_no_psfs) {
       WorkTableEntry{0,
                      5'000'000.0,
                      10'000'000.0,
-                     aocommon::PolarizationEnum::StokesQ,
+                     aocommon::Polarization::StokesQ,
                      0,
                      4,
                      12,
@@ -146,7 +146,7 @@ BOOST_AUTO_TEST_CASE(print_entries_no_psfs) {
       WorkTableEntry{1,
                      1'000'000.0,
                      2'000'000.0,
-                     aocommon::PolarizationEnum::StokesI,
+                     aocommon::Polarization::StokesI,
                      1,
                      8,
                      13,
@@ -158,7 +158,7 @@ BOOST_AUTO_TEST_CASE(print_entries_no_psfs) {
       WorkTableEntry{1,
                      100'000'000.0,
                      200'000'000.0,
-                     aocommon::PolarizationEnum::StokesU,
+                     aocommon::Polarization::StokesU,
                      0,
                      16,
                      12,
@@ -187,7 +187,7 @@ BOOST_AUTO_TEST_CASE(print_entries_psfs) {
       WorkTableEntry{0,
                      5'000'000.0,
                      10'000'000.0,
-                     aocommon::PolarizationEnum::StokesQ,
+                     aocommon::Polarization::StokesQ,
                      0,
                      4,
                      12,
@@ -199,7 +199,7 @@ BOOST_AUTO_TEST_CASE(print_entries_psfs) {
       WorkTableEntry{1,
                      1'000'000.0,
                      2'000'000.0,
-                     aocommon::PolarizationEnum::StokesI,
+                     aocommon::Polarization::StokesI,
                      1,
                      8,
                      13,
@@ -211,7 +211,7 @@ BOOST_AUTO_TEST_CASE(print_entries_psfs) {
       WorkTableEntry{1,
                      100'000'000.0,
                      200'000'000.0,
-                     aocommon::PolarizationEnum::StokesU,
+                     aocommon::Polarization::StokesU,
                      0,
                      16,
                      12,
@@ -250,7 +250,7 @@ BOOST_AUTO_TEST_CASE(validate_psfs_valid_single_entry) {
         WorkTableEntry{0,
                        5'000'000.0,
                        10'000'000.0,
-                       aocommon::PolarizationEnum::StokesQ,
+                       aocommon::Polarization::StokesQ,
                        0,
                        4,
                        12,
@@ -268,7 +268,7 @@ BOOST_AUTO_TEST_CASE(validate_psfs_valid_single_entry) {
         WorkTableEntry{0,
                        5'000'000.0,
                        10'000'000.0,
-                       aocommon::PolarizationEnum::StokesQ,
+                       aocommon::Polarization::StokesQ,
                        0,
                        4,
                        12,
@@ -297,7 +297,7 @@ BOOST_AUTO_TEST_CASE(validate_psfs_valid_multiple_entries) {
 
   for (size_t ch = 0; ch < kNChannels; ch++) {
     auto i_entry = std::make_unique<WorkTableEntry>();
-    i_entry->polarization = aocommon::PolarizationEnum::StokesI;
+    i_entry->polarization = aocommon::Polarization::StokesI;
     i_entry->original_channel_index = ch;
     for (size_t psf_index = 0; psf_index < kNPsfs; ++psf_index) {
       i_entry->psf_accessors.emplace_back(
@@ -306,13 +306,13 @@ BOOST_AUTO_TEST_CASE(validate_psfs_valid_multiple_entries) {
     table.AddEntry(std::move(i_entry));
 
     auto q_entry = std::make_unique<WorkTableEntry>();
-    q_entry->polarization = aocommon::PolarizationEnum::StokesQ;
+    q_entry->polarization = aocommon::Polarization::StokesQ;
     q_entry->original_channel_index = ch;
     // Do not add PSF accessor
     table.AddEntry(std::move(q_entry));
 
     auto u_entry = std::make_unique<WorkTableEntry>();
-    u_entry->polarization = aocommon::PolarizationEnum::StokesU;
+    u_entry->polarization = aocommon::Polarization::StokesU;
     u_entry->original_channel_index = ch;
     // Do not add PSF accessor
     table.AddEntry(std::move(u_entry));
@@ -326,7 +326,7 @@ BOOST_AUTO_TEST_CASE(validate_psfs_too_few_accessors) {
       WorkTableEntry{0,
                      5'000'000.0,
                      10'000'000.0,
-                     aocommon::PolarizationEnum::StokesQ,
+                     aocommon::Polarization::StokesQ,
                      0,
                      4,
                      12,
@@ -344,7 +344,7 @@ BOOST_AUTO_TEST_CASE(validate_psfs_too_many_accessors) {
       WorkTableEntry{0,
                      5'000'000.0,
                      10'000'000.0,
-                     aocommon::PolarizationEnum::StokesQ,
+                     aocommon::Polarization::StokesQ,
                      0,
                      4,
                      12,

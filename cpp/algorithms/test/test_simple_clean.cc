@@ -58,9 +58,8 @@ BOOST_AUTO_TEST_CASE(partialSubtractImageAVXPerformance) {
 }
 #endif
 
-void AddToImageSet(WorkTable& table, size_t channel,
-                   aocommon::PolarizationEnum pol, size_t frequency_mhz,
-                   double weight = 1.0) {
+void AddToImageSet(WorkTable& table, size_t channel, aocommon::Polarization pol,
+                   size_t frequency_mhz, double weight = 1.0) {
   std::unique_ptr<WorkTableEntry> entry = std::make_unique<WorkTableEntry>();
   entry->original_channel_index = channel;
   entry->polarization = pol;
@@ -102,9 +101,9 @@ BOOST_AUTO_TEST_CASE(find_rm_peak) {
   rm_fitter.EvaluateRm(signal_2_data, kSignal2PhiIndex, 2.0f);
 
   for (size_t channel = 0; channel != kNChannels; ++channel) {
-    AddToImageSet(table, channel, aocommon::PolarizationEnum::StokesQ,
+    AddToImageSet(table, channel, aocommon::Polarization::StokesQ,
                   frequencies[channel], weights[channel]);
-    AddToImageSet(table, channel, aocommon::PolarizationEnum::StokesU,
+    AddToImageSet(table, channel, aocommon::Polarization::StokesU,
                   frequencies[channel], weights[channel]);
   }
 
